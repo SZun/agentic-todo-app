@@ -22,6 +22,7 @@ coverage/
 
 # Session artifacts (brainstorm mockups, plans scratch)
 .superpowers/
+.worktrees/
 
 # OS & editors
 .DS_Store
