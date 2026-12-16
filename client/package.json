@@ -40,8 +40,5 @@
 		"@apollo/client": "^4.3.11",
 		"@sveltejs/adapter-static": "^4.0.1",
 		"graphql": "^16.15.0"
-	},
-	"overrides": {
-		"electron-to-chromium": "1.5.509"
 	}
 }
