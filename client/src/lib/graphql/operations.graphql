@@ -1,0 +1,68 @@
+# Slice-1 GraphQL operations (use verbatim in client/src/lib/graphql/operations.graphql)
+# NOTE: Sections has NO nested todos — the gateway Section type has no todos field.
+# The store groups todos by sectionId client-side (Sections + Todos queries).
+
+mutation CreateSection($title: String!, $order: Int) {
+	createSection(title: $title, order: $order) {
+		id
+		title
+		order
+	}
+}
+
+mutation DeleteSection($id: UUID!) {
+	deleteSection(id: $id)
+}
+
+query Sections {
+	sections {
+		id
+		title
+		order
+	}
+}
+
+query Todos($sectionId: UUID) {
+	todos(sectionId: $sectionId) {
+		id
+		sectionId
+		title
+		priority
+		dueDate
+		completed
+		order
+	}
+}
+
+mutation CreateTodo(
+	$sectionId: UUID!
+	$title: String!
+	$priority: Priority
+	$dueDate: Date
+) {
+	createTodo(
+		sectionId: $sectionId
+		title: $title
+		priority: $priority
+		dueDate: $dueDate
+	) {
+		id
+		sectionId
+		title
+		priority
+		dueDate
+		completed
+		order
+	}
+}
+
+mutation ToggleTodoCompleted($id: UUID!) {
+	toggleTodoCompleted(id: $id) {
+		id
+		completed
+	}
+}
+
+mutation DeleteTodo($id: UUID!) {
+	deleteTodo(id: $id)
+}

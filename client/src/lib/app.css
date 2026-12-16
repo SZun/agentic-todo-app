@@ -1,0 +1,55 @@
+/* app.css — Tailwind v4 design tokens (see docs/research/2026-12-16-m3-monochrome-geist-mix.md §6) */
+@import "tailwindcss";
+
+@theme {
+	/* Fonts: Geist Sans + Geist Mono (Google Fonts or self-hosted) */
+	--font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+	--font-mono: "Geist Mono", ui-monospace, monospace;
+
+	/* Monochrome palette (Geist gray scale) */
+	--color-bg: #fafafa;
+	--color-surface: #ffffff;
+	--color-wash: #f2f2f2; /* hover background (Geist bg-200 / M3 +8%) */
+	--color-wash-press: #ececec; /* press background (M3 +10/16%) */
+	--color-border: #eaeaea; /* default border (Geist gray-400) */
+	--color-border-hover: #d5d5d5; /* hover border (Geist gray-500) */
+	--color-meta: #666666; /* secondary text (Geist gray-900) */
+	--color-text: #171717; /* primary text (Geist gray-1000) */
+
+	/* Single accent hue */
+	--color-accent: #0070f3; /* Vercel blue — add button, links */
+	--color-accent-container: #eaf4fe; /* tonal primary-container */
+
+	/* Semantic badge washes (black text on these) */
+	--color-priority-low: #dcf5e9;
+	--color-priority-med: #fdf3d8;
+	--color-priority-high: #fde8e8;
+	--color-danger: #e5484d; /* trash icon (Geist red scale) */
+
+	/* Shape — Geist radii */
+	--radius-input: 6px; /* Geist material-base */
+	--radius-card: 12px; /* Geist material-medium */
+	--radius-fab: 16px; /* Geist fullscreen / M3-ish */
+
+	/* Elevation — M3 levels, used sparingly */
+	--shadow-fab: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+	--shadow-menu:
+		0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+
+	/* Type — Geist-derived scale */
+	--text-header: 1.5rem; /* 24px */
+	--text-section: 1rem; /* 16px semibold */
+	--text-todo: 1rem; /* 16px */
+	--text-meta: 0.875rem; /* 14px */
+}
+
+/* Dark theme overrides (Geist dark scale) */
+.dark,
+[data-theme="dark"] {
+	--color-bg: #000000;
+	--color-surface: #111111;
+	--color-input: #171717;
+	--color-border: #333333;
+	--color-text: #fafafa;
+	--color-wash: #1c1c1c;
+}
