@@ -13,8 +13,10 @@ Prerequisites:
 Start everything with one command:
 
 ```bash
-./scripts/dev.sh
+pnpm dev
 ```
+
+(equivalent to `./scripts/dev.sh`)
 
 The script starts Postgres (Docker), waits for it to be healthy, launches the three
 uvicorn services (gateway :8000, sections :8001, todos :8002, logs under `run-logs/`),
@@ -32,3 +34,12 @@ Notes:
 - Press Ctrl-C (or just stop the client process): the three background services are
   terminated automatically on exit. Postgres stays running (`docker compose down`
   to stop it).
+
+## Quality gates
+
+- Pre-commit hook (Husky + lint-staged): formats staged files with Prettier and runs
+  `svelte-check` on the client (~3s, no Docker needed).
+- CI (GitHub Actions, `.github/workflows/ci.yml`) on pushes to `main` and pull
+  requests: client Prettier/svelte-check/Vitest, plus server ruff/mypy/pytest per
+  package against a Postgres 16 service.
+- `main` pushes also deploy the client to GitHub Pages (`.github/workflows/pages.yml`).
