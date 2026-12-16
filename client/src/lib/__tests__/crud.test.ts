@@ -1,0 +1,286 @@
+/**
+ * End-to-end slice-1 CRUD tests: the assembled TodoBoard (the component
+ * logic of +page.svelte, exposed through a test-friendly seam that accepts
+ * an injected store) driven through a stateful in-memory GraphQL backend,
+ * mocked with a custom ApolloLink exactly like store.test.ts.
+ */
+import {
+	ApolloClient,
+	ApolloLink,
+	InMemoryCache,
+	Observable,
+} from "@apollo/client";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
+import { afterEach, describe, expect, it } from "vitest";
+import TodoBoard from "../components/TodoBoard.svelte";
+import { Priority, type TodosQuery } from "../graphql/generated";
+import { createTodoStore, type TodoStore } from "../store.svelte";
+
+type Section = { id: string; title: string; order: number };
+type Todo = TodosQuery["todos"][number];
+
+interface RecordedRequest {
+	operationName: string;
+	variables: Record<string, unknown>;
+}
+
+type MockResponse = {
+	data?: unknown;
+	errors?: Array<{ message: string }>;
+};
+
+type MockHandler = (
+	operationName: string,
+	variables?: Record<string, unknown>
+) => MockResponse;
+
+interface BackendOptions {
+	/** When true, every DeleteTodo fails with a server error. */
+	failDelete?: boolean;
+}
+
+/**
+ * Stateful mock backend: Sections/Todos read live arrays; mutations change
+ * them so the store's post-mutation refetch sees the new world.
+ */
+function createBackend(options: BackendOptions = {}) {
+	const requests: RecordedRequest[] = [];
+	const sections: Section[] = [{ id: "sec-a", title: "Work", order: 1 }];
+	const todos: Todo[] = [
+		{
+			id: "t1",
+			sectionId: "sec-a",
+			title: "Buy milk",
+			priority: Priority.Low,
+			dueDate: null,
+			completed: false,
+			order: 1,
+		},
+		{
+			id: "t2",
+			sectionId: "sec-a",
+			title: "Ship slice 1",
+			priority: Priority.High,
+			dueDate: "2026-12-20",
+			completed: false,
+			order: 2,
+		},
+	];
+	let sectionSeq = 0;
+	let todoSeq = 0;
+
+	const handler: MockHandler = (operationName, variables = {}) => {
+		requests.push({ operationName, variables });
+		switch (operationName) {
+			case "Sections":
+				return { data: { sections: [...sections] } };
+			case "Todos":
+				return { data: { todos: [...todos] } };
+			case "CreateSection": {
+				const section: Section = {
+					id: `sec-${++sectionSeq}`,
+					title: String(variables.title),
+					order:
+						typeof variables.order === "number"
+							? variables.order
+							: sections.length + 1,
+				};
+				sections.push(section);
+				return { data: { createSection: section } };
+			}
+			case "CreateTodo": {
+				const todo: Todo = {
+					id: `t-${++todoSeq}`,
+					sectionId: String(variables.sectionId),
+					title: String(variables.title),
+					priority: (variables.priority as Todo["priority"]) ?? Priority.Low,
+					dueDate: (variables.dueDate as string | null) ?? null,
+					completed: false,
+					order: todos.length + 1,
+				};
+				todos.push(todo);
+				return { data: { createTodo: todo } };
+			}
+			case "ToggleTodoCompleted": {
+				const todo = todos.find((t) => t.id === variables.id);
+				if (!todo) return { errors: [{ message: "todo not found" }] };
+				todo.completed = !todo.completed;
+				return {
+					data: {
+						toggleTodoCompleted: { id: todo.id, completed: todo.completed },
+					},
+				};
+			}
+			case "DeleteSection": {
+				const index = sections.findIndex((s) => s.id === variables.id);
+				if (index === -1) return { errors: [{ message: "section not found" }] };
+				sections.splice(index, 1);
+				return { data: { deleteSection: true } };
+			}
+			case "DeleteTodo": {
+				if (options.failDelete)
+					return { errors: [{ message: "todo not found" }] };
+				const index = todos.findIndex((t) => t.id === variables.id);
+				if (index === -1) return { errors: [{ message: "todo not found" }] };
+				todos.splice(index, 1);
+				return { data: { deleteTodo: true } };
+			}
+			default:
+				throw new Error(`unexpected operation: ${operationName}`);
+		}
+	};
+
+	return { requests, handler, sections, todos };
+}
+
+type Backend = ReturnType<typeof createBackend>;
+
+/** Loads the store against the mock backend, then renders the board. */
+async function renderBoard(backend: Backend) {
+	const link = new ApolloLink(
+		(operation) =>
+			new Observable((observer) => {
+				const response = backend.handler(
+					operation.operationName ?? "",
+					(operation.variables ?? {}) as Record<string, unknown>
+				);
+				if (response.errors) {
+					observer.next({ errors: response.errors });
+				} else {
+					observer.next({
+						data: response.data as Record<string, unknown> | null,
+					});
+				}
+				observer.complete();
+			})
+	);
+	const client = new ApolloClient({ link, cache: new InMemoryCache() });
+	const store: TodoStore = createTodoStore(client);
+	await store.load();
+	const result = render(TodoBoard, { props: { store } });
+	return { ...result, store };
+}
+
+afterEach(cleanup);
+
+describe("slice-1 core CRUD", () => {
+	it("test_adding_a_todo_in_todo_mode_sends_create_todo_with_selected_section_and_low_priority", async () => {
+		const backend = createBackend();
+		const { getByLabelText, getByPlaceholderText, getByRole, getByText } =
+			await renderBoard(backend);
+
+		await fireEvent.input(getByPlaceholderText("Add a todo…"), {
+			target: { value: "Buy cheese" },
+		});
+		await fireEvent.change(getByLabelText("Section"), {
+			target: { value: "sec-a" },
+		});
+		await fireEvent.click(getByRole("button", { name: "Add" }));
+
+		await waitFor(() =>
+			expect(
+				backend.requests.some((r) => r.operationName === "CreateTodo")
+			).toBe(true)
+		);
+		const create = backend.requests.find(
+			(r) => r.operationName === "CreateTodo"
+		);
+		expect(create?.variables).toEqual({
+			sectionId: "sec-a",
+			title: "Buy cheese",
+			priority: "LOW",
+		});
+		// After the refetch the new row is on the board.
+		await waitFor(() => expect(getByText("Buy cheese")).toBeTruthy());
+	});
+
+	it("test_completed_todo_shows_checkmark_emoji_and_strikethrough", async () => {
+		const backend = createBackend();
+		backend.todos[1].completed = true;
+		const { getByText } = await renderBoard(backend);
+
+		expect(getByText("✅")).toBeTruthy();
+		const title = getByText("Ship slice 1");
+		expect(title.className).toContain("line-through");
+	});
+
+	it("test_trash_deletes_todo_and_row_disappears_after_refetch", async () => {
+		const backend = createBackend();
+		const { getAllByLabelText, queryByText } = await renderBoard(backend);
+
+		await fireEvent.click(getAllByLabelText("Delete todo")[0]);
+
+		await waitFor(() =>
+			expect(
+				backend.requests.some((r) => r.operationName === "DeleteTodo")
+			).toBe(true)
+		);
+		const del = backend.requests.find((r) => r.operationName === "DeleteTodo");
+		expect(del?.variables).toEqual({ id: "t1" });
+		await waitFor(() => expect(queryByText("Buy milk")).toBeNull());
+	});
+
+	it("test_failed_delete_keeps_the_row_until_refetch", async () => {
+		const backend = createBackend({ failDelete: true });
+		const { getAllByLabelText, getByRole, queryByText } =
+			await renderBoard(backend);
+
+		await fireEvent.click(getAllByLabelText("Delete todo")[0]);
+
+		// Error toast visible with the server message…
+		const toast = await waitFor(() => getByRole("alert"));
+		expect(toast.textContent).toContain("todo not found");
+		// …and the row stays on the board.
+		expect(queryByText("Buy milk")).toBeTruthy();
+		expect(backend.todos.map((t) => t.id)).toContain("t1");
+	});
+
+	it("test_creating_a_section_in_section_mode_updates_the_section_dropdown", async () => {
+		const backend = createBackend();
+		const { getByLabelText, getByPlaceholderText, getByRole } =
+			await renderBoard(backend);
+
+		await fireEvent.change(getByLabelText("Mode"), {
+			target: { value: "section" },
+		});
+		await fireEvent.input(getByPlaceholderText("New section…"), {
+			target: { value: "Errands" },
+		});
+		await fireEvent.click(getByRole("button", { name: "Add" }));
+
+		await waitFor(() =>
+			expect(
+				backend.requests.some((r) => r.operationName === "CreateSection")
+			).toBe(true)
+		);
+		const create = backend.requests.find(
+			(r) => r.operationName === "CreateSection"
+		);
+		expect(create?.variables).toEqual({ title: "Errands" });
+
+		await fireEvent.change(getByLabelText("Mode"), {
+			target: { value: "todo" },
+		});
+		const select = getByLabelText("Section") as HTMLSelectElement;
+		await waitFor(() => {
+			const titles = Array.from(select.options).map((o) => o.textContent);
+			expect(titles).toContain("Errands");
+		});
+	});
+
+	it("test_priority_picker_shows_black_word_on_colored_pill", async () => {
+		const backend = createBackend();
+		// No todos: the only pill on the board is the picker's pill.
+		backend.todos.length = 0;
+		const { getByLabelText, getByText } = await renderBoard(backend);
+
+		const lowPill = getByText("Low", { selector: "span" });
+		expect(lowPill.className).toContain("bg-priority-low");
+
+		await fireEvent.change(getByLabelText("Priority"), {
+			target: { value: Priority.High },
+		});
+		const highPill = getByText("High", { selector: "span" });
+		expect(highPill.className).toContain("bg-priority-high");
+	});
+});

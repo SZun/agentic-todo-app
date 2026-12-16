@@ -4,8 +4,10 @@ export type Theme = "light" | "dark";
 
 const STORAGE_KEY = "todo.theme";
 
-/** Reads the persisted theme; defaults to "light" when unset or invalid. */
+/** Reads the persisted theme; defaults to "light" when unset, invalid, or SSR. */
 export function getTheme(): Theme {
+	// SSR (adapter-static prerender / SSR dev) has no localStorage.
+	if (typeof localStorage === "undefined") return "light";
 	const stored = localStorage.getItem(STORAGE_KEY);
 	return stored === "dark" ? "dark" : "light";
 }

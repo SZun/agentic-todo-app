@@ -4,7 +4,8 @@
 		"strict": true,
 		"paths": {
 			"$lib": ["./src/lib"],
-			"$lib/*": ["./src/lib/*"]
+			"$lib/*": ["./src/lib/*"],
+			"#lib/*": ["./src/lib/*"]
 		}
 	},
 	"include": ["src", "vite.config.ts"]

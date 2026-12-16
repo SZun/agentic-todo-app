@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getTheme, setTheme } from "../theme";
 
 describe("theme", () => {
@@ -27,5 +27,11 @@ describe("theme", () => {
 		setTheme("light");
 		expect(document.documentElement.classList.contains("dark")).toBe(false);
 		expect(localStorage.getItem("todo.theme")).toBe("light");
+	});
+
+	it("getTheme defaults to light when localStorage is unavailable (SSR)", () => {
+		vi.stubGlobal("localStorage", undefined);
+		expect(getTheme()).toBe("light");
+		vi.unstubAllGlobals();
 	});
 });

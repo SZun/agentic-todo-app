@@ -15,8 +15,8 @@
 		section: Section;
 		todos: Todo[];
 		onDeleteSection?: () => void;
-		onToggleTodo?: () => void;
-		onDeleteTodo?: () => void;
+		onToggleTodo?: (todo: Todo) => void;
+		onDeleteTodo?: (todo: Todo) => void;
 	} = $props();
 
 	let collapsed = $state(false);
@@ -47,7 +47,11 @@
 	{#if !collapsed}
 		<ul class="border-t border-border">
 			{#each todos as todo (todo.id)}
-				<TodoRow {todo} onToggle={onToggleTodo} onDelete={onDeleteTodo} />
+				<TodoRow
+					{todo}
+					onToggle={() => onToggleTodo?.(todo)}
+					onDelete={() => onDeleteTodo?.(todo)}
+				/>
 			{/each}
 		</ul>
 	{/if}

@@ -69,23 +69,23 @@ describe("SectionCard", () => {
 		expect(onDeleteSection).toHaveBeenCalledWith();
 	});
 
-	it("forwards onToggleTodo when a todo marker is clicked", async () => {
+	it("forwards onToggleTodo with the clicked todo when a todo marker is clicked", async () => {
 		const onToggleTodo = vi.fn();
 		const { getAllByLabelText } = render(SectionCard, {
 			props: { section, todos, onToggleTodo },
 		});
 		await fireEvent.click(getAllByLabelText("Toggle completion")[0]);
 		expect(onToggleTodo).toHaveBeenCalledTimes(1);
-		expect(onToggleTodo).toHaveBeenCalledWith();
+		expect(onToggleTodo).toHaveBeenCalledWith(todos[0]);
 	});
 
-	it("forwards onDeleteTodo when a todo trash is clicked", async () => {
+	it("forwards onDeleteTodo with the clicked todo when a todo trash is clicked", async () => {
 		const onDeleteTodo = vi.fn();
 		const { getAllByLabelText } = render(SectionCard, {
 			props: { section, todos, onDeleteTodo },
 		});
 		await fireEvent.click(getAllByLabelText("Delete todo")[1]);
 		expect(onDeleteTodo).toHaveBeenCalledTimes(1);
-		expect(onDeleteTodo).toHaveBeenCalledWith();
+		expect(onDeleteTodo).toHaveBeenCalledWith(todos[1]);
 	});
 });
