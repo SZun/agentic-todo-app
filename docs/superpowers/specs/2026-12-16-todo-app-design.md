@@ -1,7 +1,7 @@
 # To-Do App — Design Document
 
 Date: 2026-12-16
-Status: Draft pending builder check
+Status: Final draft — pending owner approval
 Size: Project (full design)
 
 ## Intent and Why
@@ -31,6 +31,7 @@ The app is web-only, light theme only, single user, no auth.
 - Async eventing, message brokers, circuit breakers, retries between services.
 - GraphQL Federation, GraphQL Mesh, REST subgraphs.
 - Native mobile apps.
+- Inbox or section-less to-dos (every to-do belongs to exactly one section).
 
 ## Anti-Goals (things that would make this a failure even if it technically works)
 
@@ -61,10 +62,10 @@ Three ways to build were considered:
 
 ### Product / UX
 
-- **Top bar:** one text input + a **Section | To-do** mode toggle + add action. No priority/date at creation; new to-dos default to **medium** priority, set later on the item.
-- **Sections:** collapsible; draggable to reorder. Collapse state persists in **localStorage** (client preference, not data).
-- **Inbox:** implicit top area for to-dos without a section (`section_id` null). Cannot be renamed, collapsed, or deleted.
-- **To-do row:** check icon (toggles done) · text · colored priority dot (low=green, medium=yellow, high=red) · optional date · red trash icon (delete).
+- **Top bar:** one text input + a **Section | To-do** mode toggle + **section dropdown** (required) + **priority dropdown** (optional) + **date picker** (optional) + add action. The section/priority/date pickers appear **only in to-do mode**.
+- **Every to-do belongs to exactly one section** (`section_id` required). No Inbox, no section-less to-dos. Sections may be empty.
+- **Sections:** collapsible; draggable to reorder; **renameable via double-click on the title** (same inline interaction as to-dos). Collapse state persists in **localStorage** (client preference, not data).
+- **To-do row:** check icon (toggles done) · text · colored priority dot **when a priority is set** (low=green, medium=yellow, high=red; no dot when unset) · optional date · red trash icon (delete).
 - **Editing:** double-click the to-do text → **inline edit** row (text input + priority select + date input + save/cancel). Completed items remain fully editable.
 - **Done state:** grayed out, strikethrough, check icon filled; stays in place forever.
 - **Drag & drop:** to-dos within and across sections; sections reorder. Library: **svelte-dnd-action**.
@@ -88,7 +89,7 @@ Three ways to build were considered:
 - **IDs:** UUID (native Postgres `uuid`) on all entities.
 - **Entities:**
   - `sections`: `id`, `title`, `order` (integer; reordering rewrites neighbors)
-  - `todos`: `id`, `section_id` (nullable, plain reference), `title`, `priority` enum (LOW/MEDIUM/HIGH), `due_date` (DATE, nullable), `completed` (bool), `order` (integer)
+  - `todos`: `id`, `section_id` (**required** uuid, plain reference — every to-do belongs to a section), `title`, `priority` enum (LOW/MEDIUM/HIGH, **nullable** — optional at creation and on edit), `due_date` (DATE, nullable), `completed` (bool), `order` (integer)
 - **No auth.**
 
 ### Repo, dev, deploy
@@ -96,6 +97,7 @@ Three ways to build were considered:
 - **One git repo inside `test-app/`**, organized as `client/` (frontend) and `server/` (gateway + both services).
 - Local dev: Docker Compose for Postgres only (two databases); three uvicorn processes started by one small script for the fast edit-reload loop.
 - Deploy: GitHub Pages (frontend), Render (three backend containers), Neon (Postgres). GitHub Actions with path-filtered workflows.
+- **Infra ownership (decided):** repo name is `test-app`, so the app lives at `samuelzun.github.io/test-app/` and the frontend base path is `/test-app/` (set from slice 0). The owner provisions the GitHub repo, Render services, and Neon DB, and adds deploy secrets (`RENDER_API_KEY`/deploy hooks, Neon connection string); workflows fully automate deploys once secrets exist. Account/dashboard steps only the owner can do are walked through interactively with the `wizard` skill. Slice 4 acceptance: deploy-ready, then deployed once the owner handoff is complete.
 - CI quality gates: ruff + mypy (backend), svelte-check + Prettier check (frontend), tests.
 
 ## Testing & TDD (mandatory on BOTH client and server)
@@ -105,7 +107,7 @@ Strict red-green-refactor applies to every behavioral change, frontend and backe
 ### Server (pytest)
 
 - **Unit tests:** SQLAlchemy models, priority enum, reordering logic (integer order rewrite), UUID handling.
-- **GraphQL tests:** every query and mutation exercised against the real schema (Strawberry schema execution or ASGI transport): create/read/update/delete for sections and to-dos, completion toggle, section-delete cascade (to-dos removed with the section), default medium priority, optional date, ordering mutations.
+- **GraphQL tests:** every query and mutation exercised against the real schema (Strawberry schema execution or ASGI transport): create/read/update/delete for sections and to-dos (including section rename), completion toggle, section-delete cascade (to-dos removed with the section), required-section validation (a to-do cannot exist without a section), optional priority and date, ordering mutations.
 - **Gateway tests:** stitching resolvers call subgraphs correctly; subgraph-down produces a clean GraphQL error (fail-fast, no retry); no data is fabricated at the gateway.
 - **Isolation:** each service's tests run against its own test database (compose Postgres with a dedicated test DB or per-test schema); no test shares state with another.
 - **Static gates:** mypy and ruff must pass; type errors fail the suite.
@@ -113,7 +115,7 @@ Strict red-green-refactor applies to every behavioral change, frontend and backe
 ### Client (Vitest)
 
 - **Unit tests:** pure logic — order/reorder helpers, optimistic-update logic (apply, rollback on error), date parsing/formatting, priority mapping to colors.
-- **Component tests:** `@testing-library/svelte` for to-do row interactions (complete toggle, inline edit open/save/cancel, delete), section collapse/expand, top-bar mode toggle, Inbox rendering.
+- **Component tests:** `@testing-library/svelte` for to-do row interactions (complete toggle, inline edit open/save/cancel, delete), section collapse/expand/rename, top-bar mode toggle (pickers visible only in to-do mode), section dropdown behavior.
 - **Mocked transport:** Apollo tested against mocked GraphQL responses for optimistic behaviors (drag reorder, complete) including failure rollback.
 - **Static gates:** `svelte-check` and Prettier check must pass in CI.
 
@@ -134,10 +136,10 @@ A slice is done only when: its tests were written first and fail for the right r
 ## Build Slices (Approach A)
 
 1. **Slice 0 — skeleton:** repo structure (`client/`, `server/`), Compose Postgres, three services booting, gateway stitching an empty schema, SPA serving, Apollo connected, codegen wired. Nothing fancy — everything wired.
-2. **Slice 1 — core CRUD:** add a to-do (medium default), list in Inbox, complete toggle, delete. End-to-end through the real gateway.
-3. **Slice 2 — sections:** create sections, collapsible, move to-dos in, delete section with its to-dos.
-4. **Slice 3 — the rest:** priority + optional date via inline edit, drag & drop (within/across sections, section reorder), optimistic updates, monochrome/Vercel styling pass.
-5. **Slice 4 — production:** CI/CD workflows, deploy to GH Pages + Render + Neon, husky hooks, final code review + verification.
+2. **Slice 1 — core CRUD:** create sections; add to-dos to the selected section via the full top bar (optional priority/date); list sections with their to-dos; complete toggle; delete a to-do. End-to-end through the real gateway.
+3. **Slice 2 — organization:** inline edit of to-dos (text/priority/date); section rename; collapse/expand with localStorage persistence; delete section with its to-dos.
+4. **Slice 3 — drag & polish:** drag & drop (section reorder, to-dos within/across sections), optimistic updates with rollback, monochrome/Vercel styling pass, error toasts.
+5. **Slice 4 — production:** CI/CD workflows, deploy to GH Pages + Render + Neon (owner-provisioned, wizard-guided), husky hooks, final code review + verification.
 
 ## Known Risks
 
