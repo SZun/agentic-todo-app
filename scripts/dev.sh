@@ -51,6 +51,15 @@ done
 [ "${status:-}" = healthy ] || { echo "ERROR: postgres did not become healthy within 60s (last status: ${status:-unknown})." >&2; exit 1; }
 echo "==> Postgres healthy."
 
+# Provision application tables in the dev databases (idempotent; the init
+# script in compose.yaml only creates the databases themselves).
+echo "==> Applying schema to sections_db and todos_db..."
+for db in sections_db todos_db; do
+  compose exec -T postgres psql -U postgres -v ON_ERROR_STOP=1 -d "$db" \
+    < "$ROOT/server/compose/dev-init.sql" >/dev/null \
+    || { echo "ERROR: failed to apply dev-init.sql to $db." >&2; exit 1; }
+done
+
 for port in 8000 8001 8002; do
   if lsof -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
     echo "ERROR: port $port is already in use. Stop the process using it (e.g. lsof -iTCP:$port -sTCP:LISTEN) and retry." >&2
