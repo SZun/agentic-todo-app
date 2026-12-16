@@ -1,0 +1,14 @@
+{
+  "name": "test-app",
+  "private": true,
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0"
+  }
+}
