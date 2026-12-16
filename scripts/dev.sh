@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # One-command local dev launcher: postgres, three uvicorn services, SvelteKit client.
 set -euo pipefail
+# Job control: every background job gets its own process group, so cleanup can
+# kill each service's whole tree (uv run -> uvicorn, pnpm -> sh -> vite) with
+# one `kill -- -PGID`. $! of a job is therefore also its PGID.
+set -m
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_DIR="$ROOT/run-logs"
@@ -8,8 +12,21 @@ PIDS=()
 
 cleanup() {
   trap - EXIT INT TERM
-  for pid in "${PIDS[@]:-}"; do
-    kill "$pid" 2>/dev/null || true
+  local pid alive
+  for pid in ${PIDS[@]+"${PIDS[@]}"}; do
+    kill -TERM "-$pid" 2>/dev/null || true
+  done
+  # Allow up to 5s for graceful shutdown, then force-kill any stragglers.
+  for _ in $(seq 1 20); do
+    alive=0
+    for pid in ${PIDS[@]+"${PIDS[@]}"}; do
+      kill -0 "-$pid" 2>/dev/null && alive=1
+    done
+    [ "$alive" -eq 0 ] && break
+    sleep 0.25
+  done
+  for pid in ${PIDS[@]+"${PIDS[@]}"}; do
+    kill -KILL "-$pid" 2>/dev/null || true
   done
   wait 2>/dev/null || true
 }
@@ -78,4 +95,8 @@ if [ ! -f "$ROOT/client/package.json" ]; then
 fi
 
 echo "==> Starting client dev server (http://localhost:5173/test-app/)..."
-pnpm --dir "$ROOT/client" dev
+pnpm --dir "$ROOT/client" dev &
+client_pid=$!
+PIDS+=("$client_pid")
+echo "==> client starting (port 5173)"
+wait "$client_pid"
