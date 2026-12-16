@@ -4,6 +4,9 @@ node_modules/
 __pycache__/
 *.py[cod]
 
+# Local dev run logs (scripts/dev.sh)
+run-logs/
+
 # Builds & bundles
 dist/
 build/
