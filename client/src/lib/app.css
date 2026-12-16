@@ -23,8 +23,10 @@
 	/* Semantic badge washes (black text on these) */
 	--color-priority-low: #dcf5e9;
 	--color-priority-med: #fdf3d8;
+	--color-priority-medium: #fdf3d8; /* alias so bg-priority-medium resolves */
 	--color-priority-high: #fde8e8;
 	--color-danger: #e5484d; /* trash icon (Geist red scale) */
+	--color-input: #ffffff; /* form controls (dark theme overrides below) */
 
 	/* Shape — Geist radii */
 	--radius-input: 6px; /* Geist material-base */

@@ -1,0 +1,91 @@
+import { cleanup, fireEvent, render } from "@testing-library/svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	Priority,
+	type SectionsQuery,
+	type TodosQuery,
+} from "../graphql/generated";
+import SectionCard from "../components/SectionCard.svelte";
+
+type Section = SectionsQuery["sections"][number];
+type Todo = TodosQuery["todos"][number];
+
+const section: Section = { id: "section-1", title: "Work", order: 0 };
+
+const makeTodo = (overrides: Partial<Todo> = {}): Todo => ({
+	id: "todo-1",
+	sectionId: "section-1",
+	title: "Buy milk",
+	priority: Priority.Low,
+	dueDate: null,
+	completed: false,
+	order: 0,
+	...overrides,
+});
+
+const todos = [
+	makeTodo({ id: "todo-1", title: "Buy milk" }),
+	makeTodo({ id: "todo-2", title: "Ship slice 1", completed: true }),
+];
+
+afterEach(cleanup);
+
+describe("SectionCard", () => {
+	it("renders the section title and the todo count", () => {
+		const { getByText } = render(SectionCard, {
+			props: { section, todos },
+		});
+		expect(getByText("Work")).toBeTruthy();
+		expect(getByText("2")).toBeTruthy();
+	});
+
+	it("renders a TodoRow for each todo", () => {
+		const { getByText } = render(SectionCard, {
+			props: { section, todos },
+		});
+		expect(getByText("Buy milk")).toBeTruthy();
+		expect(getByText("Ship slice 1")).toBeTruthy();
+	});
+
+	it("collapses the rows on toggle and expands again", async () => {
+		const { getByLabelText, queryByText, getByText } = render(SectionCard, {
+			props: { section, todos },
+		});
+		await fireEvent.click(getByLabelText("Collapse section"));
+		expect(queryByText("Buy milk")).toBeNull();
+		expect(queryByText("Ship slice 1")).toBeNull();
+		expect(getByText("Work")).toBeTruthy();
+		await fireEvent.click(getByLabelText("Expand section"));
+		expect(getByText("Buy milk")).toBeTruthy();
+	});
+
+	it("forwards onDeleteSection when the section trash is clicked", async () => {
+		const onDeleteSection = vi.fn();
+		const { getByLabelText } = render(SectionCard, {
+			props: { section, todos, onDeleteSection },
+		});
+		await fireEvent.click(getByLabelText("Delete section"));
+		expect(onDeleteSection).toHaveBeenCalledTimes(1);
+		expect(onDeleteSection).toHaveBeenCalledWith();
+	});
+
+	it("forwards onToggleTodo when a todo marker is clicked", async () => {
+		const onToggleTodo = vi.fn();
+		const { getAllByLabelText } = render(SectionCard, {
+			props: { section, todos, onToggleTodo },
+		});
+		await fireEvent.click(getAllByLabelText("Toggle completion")[0]);
+		expect(onToggleTodo).toHaveBeenCalledTimes(1);
+		expect(onToggleTodo).toHaveBeenCalledWith();
+	});
+
+	it("forwards onDeleteTodo when a todo trash is clicked", async () => {
+		const onDeleteTodo = vi.fn();
+		const { getAllByLabelText } = render(SectionCard, {
+			props: { section, todos, onDeleteTodo },
+		});
+		await fireEvent.click(getAllByLabelText("Delete todo")[1]);
+		expect(onDeleteTodo).toHaveBeenCalledTimes(1);
+		expect(onDeleteTodo).toHaveBeenCalledWith();
+	});
+});
