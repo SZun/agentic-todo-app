@@ -4,7 +4,16 @@ DEFAULT_TIMEOUT = 5.0
 
 
 class SubgraphError(Exception):
-    """Raised when a subgraph call fails (non-2xx response or timeout)."""
+    """Raised when a subgraph call fails (non-2xx, timeout, unreachable, or bad body)."""
+
+
+def create_client(timeout: float) -> httpx.AsyncClient:
+    """Build the HTTP client used for one subgraph call.
+
+    A fresh client per call is intentional at this slice (no pooling). Tests
+    inject ``httpx.MockTransport`` by monkeypatching this factory.
+    """
+    return httpx.AsyncClient(timeout=timeout)
 
 
 async def post_graphql(
@@ -24,7 +33,7 @@ async def post_graphql(
         payload["variables"] = variables
 
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with create_client(timeout) as client:
             response = await client.post(service_url, json=payload)
     except httpx.TimeoutException as exc:
         raise SubgraphError(
@@ -38,4 +47,9 @@ async def post_graphql(
             f"Subgraph at {service_url} returned HTTP {response.status_code}"
         )
 
-    return response.json()
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise SubgraphError(
+            f"Subgraph at {service_url} returned a non-JSON response"
+        ) from exc
