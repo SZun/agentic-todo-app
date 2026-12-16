@@ -1,12 +1,8 @@
 """Database engine and session factory for the sections service.
 
-Every service in the workspace ships a top-level ``app`` package, and the
-pytest conftests evict cached ``app`` modules mid-run, so this module can be
-imported more than once under distinct module objects in a single pytest
-process. The engine is therefore kept in a process-wide registry that outlives
-those evictions: all copies of this module share one engine per URL, so a test
-fixture that creates, truncates, and disposes tables always operates on the
-same engine (and connection pool) the GraphQL resolvers use.
+Engines are cached process-wide, one per database URL: repeated imports of
+this module (or multiple modules configured with the same URL) share a single
+engine and connection pool instead of opening redundant pools.
 """
 
 import sys
