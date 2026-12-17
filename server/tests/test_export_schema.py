@@ -16,6 +16,8 @@ FIELDS = (
     "updateTodo",
     "toggleTodoCompleted",
     "deleteTodo",
+    "moveTodos",
+    "reorderSections",
 )
 
 

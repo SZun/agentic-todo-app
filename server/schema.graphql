@@ -1,12 +1,14 @@
-"""Date (isoformat)"""
-scalar Date
+"""Date with time (isoformat)"""
+scalar DateTime
 
 type Mutation {
   createSection(title: String!, order: Int = null): Section!
+  reorderSections(sectionIds: [UUID!]!): [Section!]!
   deleteSection(id: UUID!): Boolean!
-  createTodo(sectionId: UUID!, title: String!, priority: Priority! = LOW, dueDate: Date = null): Todo!
+  createTodo(sectionId: UUID!, title: String!, priority: Priority! = LOW, dueDate: DateTime = null): Todo!
   toggleTodoCompleted(id: UUID!): Todo!
-  updateTodo(id: UUID!, title: String!, priority: Priority!, dueDate: Date = null): Todo!
+  updateTodo(id: UUID!, title: String!, priority: Priority!, dueDate: DateTime = null): Todo!
+  moveTodos(moves: [TodoMove!]!): [Todo!]!
   deleteTodo(id: UUID!): Boolean!
 }
 
@@ -35,9 +37,15 @@ type Todo {
   sectionId: UUID!
   title: String!
   priority: Priority!
-  dueDate: Date
+  dueDate: DateTime
   completed: Boolean!
   order: Int!
+}
+
+input TodoMove {
+  id: UUID!
+  sectionId: UUID!
+  position: Int!
 }
 
 scalar UUID

@@ -95,6 +95,50 @@ class SectionMutation:
         return _to_graphql(section)
 
     @strawberry.mutation
+    async def reorder_sections(section_ids: list[uuid.UUID]) -> list[Section]:
+        """Reassign section orders 1..n — exact-set sync, all-or-nothing.
+
+        ``sectionIds`` must list every section owned by the caller exactly
+        once; orders become their list positions (1-based). Any violation
+        raises ``ValueError`` and nothing is written. An empty list with zero
+        sections is a valid no-op.
+        """
+        uid = get_user_id()
+        if len(set(section_ids)) != len(section_ids):
+            raise ValueError("Duplicate section id in reorderSections")
+
+        async with async_session() as session:
+            owned = (
+                await session.execute(
+                    select(SectionModel).where(SectionModel.user_id == uid)
+                )
+            ).scalars().all()
+            owned_ids = {row.id for row in owned}
+            for sid in section_ids:
+                if sid not in owned_ids:
+                    raise ValueError(f"Section {sid} not found")
+            missing = sorted(str(i) for i in owned_ids - set(section_ids))
+            if missing:
+                raise ValueError(
+                    "reorderSections must list every section exactly once "
+                    f"(missing: {missing})"
+                )
+
+            by_row = {row.id: row for row in owned}
+            for index, sid in enumerate(section_ids):
+                by_row[sid].order = index + 1
+            await session.commit()
+
+            rows = (
+                await session.execute(
+                    select(SectionModel)
+                    .where(SectionModel.user_id == uid)
+                    .order_by(SectionModel.order)
+                )
+            ).scalars().all()
+        return [_to_graphql(row) for row in rows]
+
+    @strawberry.mutation
     async def delete_section(id: uuid.UUID) -> bool:
         uid = get_user_id()
         async with async_session() as session:
