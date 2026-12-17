@@ -39,6 +39,8 @@ interface BackendOptions {
 	failDelete?: boolean;
 	/** When true, every UpdateTodo fails with a server error. */
 	failUpdate?: boolean;
+	/** When true, every CreateSection fails with a duplicate-title error. */
+	failCreateSection?: boolean;
 }
 
 /**
@@ -79,6 +81,8 @@ function createBackend(options: BackendOptions = {}) {
 			case "Todos":
 				return { data: { todos: [...todos] } };
 			case "CreateSection": {
+				if (options.failCreateSection)
+					return { errors: [{ message: 'Section "Work" already exists' }] };
 				const section: Section = {
 					id: `sec-${++sectionSeq}`,
 					title: String(variables.title),
@@ -330,6 +334,27 @@ describe("slice-1 core CRUD", () => {
 			const titles = Array.from(select.options).map((o) => o.textContent);
 			expect(titles).toContain("Errands");
 		});
+	});
+
+	it("test_failed_duplicate_section_create_shows_toast_and_keeps_sections", async () => {
+		const backend = createBackend({ failCreateSection: true });
+		const { getByLabelText, getByPlaceholderText, getByRole, getByText } =
+			await renderBoard(backend);
+
+		await fireEvent.change(getByLabelText("Mode"), {
+			target: { value: "section" },
+		});
+		await fireEvent.input(getByPlaceholderText("New section…"), {
+			target: { value: "Work" },
+		});
+		await fireEvent.click(getByRole("button", { name: "Add" }));
+
+		// Error toast visible with the server's duplicate message…
+		const toast = await waitFor(() => getByRole("alert"));
+		expect(toast.textContent).toContain("already exists");
+		// …and the existing sections are intact (nothing new was added).
+		expect(getByText("Work")).toBeTruthy();
+		expect(backend.sections.map((s) => s.id)).toEqual(["sec-a"]);
 	});
 
 	it("test_priority_picker_shows_colored_background_per_choice", async () => {
