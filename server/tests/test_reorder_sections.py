@@ -33,7 +33,7 @@ def _reorder_query(section_ids: list[str], fields: str) -> str:
     return f"reorderSections(sectionIds: [{entries}]) {{ {fields} }}"
 
 
-async def _sections_state(user_id: uuid.UUID) -> list[dict]:
+async def _sections_state(user_id: uuid.UUID) -> list[tuple]:
     """The user's sections as (id, order) — for nothing-written checks."""
     set_user(user_id)
     data = await _execute("{ sections { id order } }")

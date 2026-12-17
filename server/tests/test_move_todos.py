@@ -45,7 +45,7 @@ def _move_query(moves: list[dict], fields: str) -> str:
     return f"moveTodos(moves: [{entries}]) {{ {fields} }}"
 
 
-async def _todos_state(user_id: uuid.UUID) -> list[dict]:
+async def _todos_state(user_id: uuid.UUID) -> list[tuple]:
     """The user's todos as (id, sectionId, order) — for nothing-written checks."""
     set_user(user_id)
     data = await _execute("{ todos { id sectionId order } }")
