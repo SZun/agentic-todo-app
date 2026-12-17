@@ -45,6 +45,16 @@ export type CreateTodoMutationVariables = Exact<{
 
 export type CreateTodoMutation = { createTodo: { id: string, sectionId: string, title: string, priority: Priority, dueDate: string | null, completed: boolean, order: number } };
 
+export type UpdateTodoMutationVariables = Exact<{
+  id: string;
+  title: string;
+  priority: Priority;
+  dueDate?: string | null | undefined;
+}>;
+
+
+export type UpdateTodoMutation = { updateTodo: { id: string, sectionId: string, title: string, priority: Priority, dueDate: string | null, completed: boolean, order: number } };
+
 export type ToggleTodoCompletedMutationVariables = Exact<{
   id: string;
 }>;

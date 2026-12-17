@@ -51,6 +51,17 @@ export interface TodoStore {
 		dueDate?: string | null
 	): Promise<void>;
 	toggleTodoCompleted(id: string): Promise<void>;
+	/**
+	 * Full-replace update (PUT semantics — the row always knows current
+	 * values). `dueDate: null` clears the date. Rejects on server error;
+	 * callers keep the row and show a toast (like `deleteTodo`).
+	 */
+	updateTodo(
+		id: string,
+		title: string,
+		priority: Priority,
+		dueDate: string | null
+	): Promise<void>;
 	/** Rejects on server error; callers keep the row and show a toast. */
 	deleteTodo(id: string): Promise<void>;
 }
@@ -125,6 +136,25 @@ const TOGGLE_TODO_COMPLETED_MUTATION = gql`
 		toggleTodoCompleted(id: $id) {
 			id
 			completed
+		}
+	}
+`;
+
+const UPDATE_TODO_MUTATION = gql`
+	mutation UpdateTodo(
+		$id: UUID!
+		$title: String!
+		$priority: Priority!
+		$dueDate: Date
+	) {
+		updateTodo(id: $id, title: $title, priority: $priority, dueDate: $dueDate) {
+			id
+			sectionId
+			title
+			priority
+			dueDate
+			completed
+			order
 		}
 	}
 `;
@@ -240,6 +270,20 @@ export function createTodoStore(client: ApolloClient): TodoStore {
 		},
 		async toggleTodoCompleted(id: string) {
 			await mutateAndRefresh(TOGGLE_TODO_COMPLETED_MUTATION, { id });
+		},
+		async updateTodo(
+			id: string,
+			title: string,
+			priority: Priority,
+			dueDate: string | null
+		) {
+			// Full replace: dueDate is always sent (null clears the date).
+			await mutateAndRefresh(UPDATE_TODO_MUTATION, {
+				id,
+				title,
+				priority,
+				dueDate,
+			});
 		},
 		async deleteTodo(id: string) {
 			await mutateAndRefresh(DELETE_TODO_MUTATION, { id });

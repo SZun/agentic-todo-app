@@ -56,6 +56,23 @@ mutation CreateTodo(
 	}
 }
 
+mutation UpdateTodo(
+	$id: UUID!
+	$title: String!
+	$priority: Priority!
+	$dueDate: Date
+) {
+	updateTodo(id: $id, title: $title, priority: $priority, dueDate: $dueDate) {
+		id
+		sectionId
+		title
+		priority
+		dueDate
+		completed
+		order
+	}
+}
+
 mutation ToggleTodoCompleted($id: UUID!) {
 	toggleTodoCompleted(id: $id) {
 		id

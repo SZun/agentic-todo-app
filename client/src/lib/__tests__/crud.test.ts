@@ -37,6 +37,8 @@ type MockHandler = (
 interface BackendOptions {
 	/** When true, every DeleteTodo fails with a server error. */
 	failDelete?: boolean;
+	/** When true, every UpdateTodo fails with a server error. */
+	failUpdate?: boolean;
 }
 
 /**
@@ -116,6 +118,18 @@ function createBackend(options: BackendOptions = {}) {
 				if (index === -1) return { errors: [{ message: "section not found" }] };
 				sections.splice(index, 1);
 				return { data: { deleteSection: true } };
+			}
+			case "UpdateTodo": {
+				if (options.failUpdate)
+					return { errors: [{ message: "todo not found" }] };
+				const todo = todos.find((t) => t.id === variables.id);
+				if (!todo) return { errors: [{ message: "todo not found" }] };
+				if (variables.title !== undefined) todo.title = String(variables.title);
+				if (variables.priority !== undefined)
+					todo.priority = variables.priority as Todo["priority"];
+				if ("dueDate" in variables)
+					todo.dueDate = (variables.dueDate as string | null) ?? null;
+				return { data: { updateTodo: { ...todo } } };
 			}
 			case "DeleteTodo": {
 				if (options.failDelete)
@@ -233,6 +247,56 @@ describe("slice-1 core CRUD", () => {
 		// …and the row stays on the board.
 		expect(queryByText("Buy milk")).toBeTruthy();
 		expect(backend.todos.map((t) => t.id)).toContain("t1");
+	});
+
+	it("test_edit_todo_updates_row", async () => {
+		const backend = createBackend();
+		const { getByLabelText, getByRole, getByText } = await renderBoard(backend);
+
+		// Open inline edit on the first row, retitle, save.
+		await fireEvent.doubleClick(getByText("Buy milk"));
+		await fireEvent.input(getByLabelText("Todo title"), {
+			target: { value: "Buy cheese" },
+		});
+		await fireEvent.click(getByRole("button", { name: "Save" }));
+
+		await waitFor(() =>
+			expect(
+				backend.requests.some((r) => r.operationName === "UpdateTodo")
+			).toBe(true)
+		);
+		const update = backend.requests.find(
+			(r) => r.operationName === "UpdateTodo"
+		);
+		// Full-replace patch: unchanged fields ride along from the row.
+		expect(update?.variables).toEqual({
+			id: "t1",
+			title: "Buy cheese",
+			priority: "LOW",
+			dueDate: null,
+		});
+		// After the refetch the row shows the new title.
+		await waitFor(() => expect(getByText("Buy cheese")).toBeTruthy());
+		expect(getByText("Ship slice 1")).toBeTruthy();
+	});
+
+	it("test_failed_update_keeps_the_row_until_refetch", async () => {
+		const backend = createBackend({ failUpdate: true });
+		const { getByLabelText, getByRole, getByText } = await renderBoard(backend);
+
+		await fireEvent.doubleClick(getByText("Buy milk"));
+		await fireEvent.input(getByLabelText("Todo title"), {
+			target: { value: "Buy cheese" },
+		});
+		await fireEvent.click(getByRole("button", { name: "Save" }));
+
+		// Error toast visible with the server message…
+		const toast = await waitFor(() => getByRole("alert"));
+		expect(toast.textContent).toContain("todo not found");
+		// …and the row stays on the board, untouched.
+		expect(getByText("Buy milk")).toBeTruthy();
+		expect(backend.todos.map((t) => t.id)).toContain("t1");
+		expect(backend.todos.find((t) => t.id === "t1")?.title).toBe("Buy milk");
 	});
 
 	it("test_creating_a_section_in_section_mode_updates_the_section_dropdown", async () => {

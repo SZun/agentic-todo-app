@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { type SectionsQuery, type TodosQuery } from "../graphql/generated";
+	import {
+		Priority,
+		type SectionsQuery,
+		type TodosQuery,
+	} from "../graphql/generated";
 	import TodoRow from "./TodoRow.svelte";
 
 	type Section = SectionsQuery["sections"][number];
@@ -11,12 +15,17 @@
 		onDeleteSection,
 		onToggleTodo,
 		onDeleteTodo,
+		onUpdateTodo,
 	}: {
 		section: Section;
 		todos: Todo[];
 		onDeleteSection?: () => void;
 		onToggleTodo?: (todo: Todo) => void;
 		onDeleteTodo?: (todo: Todo) => void;
+		onUpdateTodo?: (
+			todo: Todo,
+			patch: { title?: string; priority?: Priority; dueDate?: string | null }
+		) => void;
 	} = $props();
 
 	let collapsed = $state(false);
@@ -65,6 +74,7 @@
 					{todo}
 					onToggle={() => onToggleTodo?.(todo)}
 					onDelete={() => onDeleteTodo?.(todo)}
+					onUpdate={onUpdateTodo}
 				/>
 			{/each}
 		</ul>

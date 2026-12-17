@@ -2,15 +2,22 @@
 	import { Priority, type TodosQuery } from "../graphql/generated";
 
 	type Todo = TodosQuery["todos"][number];
+	type TodoPatch = {
+		title?: string;
+		priority?: Priority;
+		dueDate?: string | null;
+	};
 
 	let {
 		todo,
 		onToggle,
 		onDelete,
+		onUpdate,
 	}: {
 		todo: Todo;
 		onToggle?: () => void;
 		onDelete?: () => void;
+		onUpdate?: (todo: Todo, patch: TodoPatch) => void;
 	} = $props();
 
 	const pillClass = $derived(
@@ -21,13 +28,36 @@
 				: "bg-priority-low"
 	);
 
-	const pillWord = $derived(
-		todo.priority === Priority.High
-			? "High"
-			: todo.priority === Priority.Medium
-				? "Medium"
-				: "Low"
-	);
+	// Inline title edit mode (pinned state machine): double-click or Enter on
+	// the focused title opens it; Enter saves, Esc cancels; while open, the
+	// priority/date controls are disabled (no interleaved updates).
+	let editing = $state(false);
+	// Seeded on open/cancel and re-synced by the effect below; empty here so
+	// the initial prop read doesn't leak a stale value into reactive state.
+	let draft = $state("");
+
+	// Re-sync the draft from the prop while NOT editing — prevents a stale
+	// draft after a refetch (and re-seeds on cancel/close).
+	$effect(() => {
+		if (!editing) draft = todo.title;
+	});
+
+	function openEdit() {
+		draft = todo.title;
+		editing = true;
+	}
+
+	function save() {
+		const title = draft.trim();
+		if (!title) return; // never blank the row
+		editing = false;
+		onUpdate?.(todo, { title });
+	}
+
+	function cancel() {
+		editing = false;
+		draft = todo.title;
+	}
 </script>
 
 <!-- Mockup v11 .row: state marker, title, trash, then priority+date. On desktop
@@ -56,11 +86,41 @@
 			</svg>
 		{/if}
 	</button>
-	<span
-		class={`todo-t ${todo.completed ? "line-through text-(--color-muted)" : ""}`}
-	>
-		{todo.title}
-	</span>
+	{#if editing}
+		<input
+			type="text"
+			class="todo-edit bg-input border-border"
+			aria-label="Todo title"
+			bind:value={draft}
+			onkeydown={(e) => {
+				if (e.key === "Enter") save();
+				else if (e.key === "Escape") cancel();
+			}}
+		/>
+		<button
+			type="button"
+			class="edit-save"
+			disabled={!draft.trim()}
+			onclick={save}
+		>
+			Save
+		</button>
+		<button type="button" class="edit-cancel" onclick={cancel}> Cancel </button>
+	{:else}
+		<!-- Keyboard path: focusable title; Enter opens inline edit. -->
+		<span
+			class={`todo-t ${todo.completed ? "line-through text-(--color-muted)" : ""}`}
+			tabindex="0"
+			role="button"
+			title="Double-click or press Enter to edit"
+			ondblclick={openEdit}
+			onkeydown={(e) => {
+				if (e.key === "Enter") openEdit();
+			}}
+		>
+			{todo.title}
+		</span>
+	{/if}
 	<button
 		type="button"
 		class="trash"
@@ -81,13 +141,32 @@
 		</svg>
 	</button>
 	<div class="sub">
-		<span class={`prio ${pillClass}`}>{pillWord}</span>
+		<!-- Mockup v11 .prio select: pastel pill with #171717 text in both
+		     themes (dark pastel rule); emits immediately on change. -->
+		<select
+			class={`prio ${pillClass}`}
+			aria-label="Todo priority"
+			disabled={editing}
+			value={todo.priority}
+			onchange={(e) =>
+				onUpdate?.(todo, {
+					priority: (e.currentTarget as HTMLSelectElement).value as Priority,
+				})}
+		>
+			<option value={Priority.Low}>Low</option>
+			<option value={Priority.Medium}>Medium</option>
+			<option value={Priority.High}>High</option>
+		</select>
 		<input
 			type="date"
-			disabled
+			disabled={editing}
 			value={todo.dueDate ?? ""}
 			aria-label="Due date"
 			class="rdate bg-input border-border"
+			onchange={(e) => {
+				const value = (e.currentTarget as HTMLInputElement).value;
+				onUpdate?.(todo, { dueDate: value === "" ? null : value });
+			}}
 		/>
 	</div>
 </li>
@@ -123,6 +202,47 @@
 	.todo-t {
 		flex: 1;
 		font-size: 15px;
+		cursor: text;
+	}
+
+	.todo-edit {
+		flex: 1;
+		min-width: 0;
+		padding: 5px 8px;
+		border-width: 1px;
+		border-style: solid;
+		border-radius: 8px;
+		font-size: 15px;
+		color: var(--color-text);
+	}
+
+	/* Save/Cancel derived from Option B tokens (mockup has no edit-row markup). */
+	.edit-save {
+		flex-shrink: 0;
+		padding: 4px 12px;
+		border: none;
+		border-radius: 9999px;
+		background-color: var(--color-accent);
+		color: #fff;
+		font-size: 12px;
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.edit-save:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+
+	.edit-cancel {
+		flex-shrink: 0;
+		padding: 4px 12px;
+		border: 1px solid var(--color-border);
+		border-radius: 9999px;
+		background: none;
+		color: var(--color-text);
+		font-size: 12px;
+		cursor: pointer;
 	}
 
 	.prio {
@@ -138,6 +258,7 @@
 		text-align: center;
 		flex-shrink: 0;
 		font-weight: 500;
+		cursor: pointer;
 	}
 
 	.rdate {
@@ -171,7 +292,13 @@
 	}
 
 	.state:focus-visible,
-	.trash:focus-visible {
+	.trash:focus-visible,
+	.todo-t:focus-visible,
+	.todo-edit:focus-visible,
+	.edit-save:focus-visible,
+	.edit-cancel:focus-visible,
+	.prio:focus-visible,
+	.rdate:focus-visible {
 		outline: 2px solid var(--color-text);
 		outline-offset: 2px;
 		border-radius: 4px;

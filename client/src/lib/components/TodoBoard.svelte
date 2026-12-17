@@ -55,6 +55,22 @@
 		store.toggleTodoCompleted(todo.id).catch(() => {});
 	}
 
+	function handleUpdateTodo(
+		todo: Todo,
+		patch: { title?: string; priority?: Priority; dueDate?: string | null }
+	) {
+		// Full-replace update: fields absent from the patch ride along from
+		// the row; a present `dueDate` (possibly null) clears the date.
+		store
+			.updateTodo(
+				todo.id,
+				patch.title ?? todo.title,
+				patch.priority ?? todo.priority,
+				patch.dueDate === undefined ? todo.dueDate : patch.dueDate
+			)
+			.catch(() => {});
+	}
+
 	function handleDeleteTodo(todo: Todo) {
 		store.deleteTodo(todo.id).catch(() => {});
 	}
@@ -77,6 +93,7 @@
 			onDeleteSection={() => handleDeleteSection(section)}
 			onToggleTodo={handleToggleTodo}
 			onDeleteTodo={handleDeleteTodo}
+			onUpdateTodo={handleUpdateTodo}
 		/>
 	{/each}
 

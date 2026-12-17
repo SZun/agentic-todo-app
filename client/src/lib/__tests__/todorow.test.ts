@@ -52,25 +52,36 @@ describe("TodoRow", () => {
 		expect(getByText("Buy milk").className).not.toContain("line-through");
 	});
 
+	// Legitimate update: the priority pill is now a <select> (editable in
+	// place), so assert on the select's value/class instead of a text span.
 	it.each([
-		[Priority.Low, "Low", "bg-priority-low"],
-		[Priority.Medium, "Medium", "bg-priority-medium"],
-		[Priority.High, "High", "bg-priority-high"],
-	])("renders the %s pill as the word %r on %s", (priority, word, cls) => {
-		const { getByText } = render(TodoRow, {
-			props: { todo: makeTodo({ priority }) },
-		});
-		const pill = getByText(word);
-		expect(pill.className).toContain(cls);
-	});
+		[Priority.Low, "LOW", "bg-priority-low"],
+		[Priority.Medium, "MEDIUM", "bg-priority-medium"],
+		[Priority.High, "HIGH", "bg-priority-high"],
+	])(
+		"renders the %s pill as a %s select carrying %s",
+		(priority, value, cls) => {
+			const { getByLabelText } = render(TodoRow, {
+				props: { todo: makeTodo({ priority }) },
+			});
+			const select = getByLabelText("Todo priority") as HTMLSelectElement;
+			expect(select.value).toBe(value);
+			expect(select.className).toContain(cls);
+			expect(select.options.length).toBe(3);
+			expect(
+				Array.from(select.options).map((o) => (o as HTMLOptionElement).value)
+			).toEqual(["LOW", "MEDIUM", "HIGH"]);
+		}
+	);
 
-	it("displays the due date read-only in the mockup rdate control", () => {
+	// Legitimate update: the due date is now editable in place.
+	it("displays the due date in an editable mockup rdate control", () => {
 		const { getByLabelText } = render(TodoRow, {
 			props: { todo: makeTodo({ dueDate: "2026-12-20" }) },
 		});
 		const date = getByLabelText("Due date") as HTMLInputElement;
 		expect(date.value).toBe("2026-12-20");
-		expect(date.disabled).toBe(true);
+		expect(date.disabled).toBe(false);
 		expect(date.className).toContain("rdate");
 	});
 
@@ -111,5 +122,150 @@ describe("TodoRow", () => {
 		await fireEvent.click(getByLabelText("Delete todo"));
 		expect(onDelete).toHaveBeenCalledTimes(1);
 		expect(onDelete).toHaveBeenCalledWith();
+	});
+
+	describe("inline editing", () => {
+		it("test_double_click_title_opens_inline_edit", async () => {
+			const { getByText, getByLabelText, getByRole } = render(TodoRow, {
+				props: { todo: makeTodo() },
+			});
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			const input = getByLabelText("Todo title") as HTMLInputElement;
+			expect(input.value).toBe("Buy milk");
+			expect(getByRole("button", { name: "Save" })).toBeTruthy();
+			expect(getByRole("button", { name: "Cancel" })).toBeTruthy();
+		});
+
+		it("test_enter_on_title_opens_inline_edit", async () => {
+			const { getByText, getByLabelText } = render(TodoRow, {
+				props: { todo: makeTodo() },
+			});
+			const title = getByText("Buy milk");
+			// Keyboard path: the title is focusable; Enter opens edit mode.
+			expect(title.getAttribute("tabindex")).toBe("0");
+			await fireEvent.keyDown(title, { key: "Enter" });
+			expect(getByLabelText("Todo title")).toBeTruthy();
+		});
+
+		it("test_save_disabled_when_title_empty", async () => {
+			const { getByText, getByLabelText, getByRole } = render(TodoRow, {
+				props: { todo: makeTodo() },
+			});
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			const input = getByLabelText("Todo title") as HTMLInputElement;
+			const save = getByRole("button", { name: "Save" });
+
+			await fireEvent.input(input, { target: { value: "" } });
+			expect((save as HTMLButtonElement).disabled).toBe(true);
+			// Whitespace-only never blanks the row either.
+			await fireEvent.input(input, { target: { value: "   " } });
+			expect((save as HTMLButtonElement).disabled).toBe(true);
+		});
+
+		it("test_save_emits_update_with_new_title", async () => {
+			const todo = makeTodo();
+			const onUpdate = vi.fn();
+			const { getByText, getByLabelText, getByRole, queryByLabelText } = render(
+				TodoRow,
+				{ props: { todo, onUpdate } }
+			);
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			await fireEvent.input(getByLabelText("Todo title"), {
+				target: { value: "  Buy cheese  " },
+			});
+			await fireEvent.click(getByRole("button", { name: "Save" }));
+
+			// Title is trimmed and edit mode closes (prop unchanged → old title).
+			expect(onUpdate).toHaveBeenCalledWith(todo, { title: "Buy cheese" });
+			expect(queryByLabelText("Todo title")).toBeNull();
+			expect(getByText("Buy milk")).toBeTruthy();
+		});
+
+		it("test_cancel_restores_title", async () => {
+			const { getByText, getByLabelText, getByRole, queryByLabelText } = render(
+				TodoRow,
+				{ props: { todo: makeTodo() } }
+			);
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			await fireEvent.input(getByLabelText("Todo title"), {
+				target: { value: "Discarded draft" },
+			});
+			await fireEvent.click(getByRole("button", { name: "Cancel" }));
+
+			// Edit mode closes and the untouched title is still on the row…
+			expect(queryByLabelText("Todo title")).toBeNull();
+			expect(getByText("Buy milk")).toBeTruthy();
+			// …and reopening seeds the draft from the title, not the discard.
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			expect((getByLabelText("Todo title") as HTMLInputElement).value).toBe(
+				"Buy milk"
+			);
+		});
+
+		it("test_priority_change_emits_update", async () => {
+			const todo = makeTodo();
+			const onUpdate = vi.fn();
+			const { getByLabelText } = render(TodoRow, {
+				props: { todo, onUpdate },
+			});
+			await fireEvent.change(getByLabelText("Todo priority"), {
+				target: { value: Priority.High },
+			});
+			expect(onUpdate).toHaveBeenCalledWith(todo, { priority: Priority.High });
+		});
+
+		it("test_date_change_emits_update_and_null_when_cleared", async () => {
+			const todo = makeTodo({ dueDate: "2026-12-20" });
+			const onUpdate = vi.fn();
+			const { getByLabelText } = render(TodoRow, {
+				props: { todo, onUpdate },
+			});
+			const date = getByLabelText("Due date");
+
+			await fireEvent.change(date, { target: { value: "2026-12-31" } });
+			expect(onUpdate).toHaveBeenCalledWith(todo, { dueDate: "2026-12-31" });
+
+			await fireEvent.change(date, { target: { value: "" } });
+			expect(onUpdate).toHaveBeenCalledWith(todo, { dueDate: null });
+		});
+
+		it("test_controls_disabled_while_title_edit_open", async () => {
+			const { getByText, getByLabelText } = render(TodoRow, {
+				props: { todo: makeTodo({ dueDate: "2026-12-20" }) },
+			});
+			const select = getByLabelText("Todo priority") as HTMLSelectElement;
+			const date = getByLabelText("Due date") as HTMLInputElement;
+			expect(select.disabled).toBe(false);
+			expect(date.disabled).toBe(false);
+
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			expect(
+				(getByLabelText("Todo priority") as HTMLSelectElement).disabled
+			).toBe(true);
+			expect((getByLabelText("Due date") as HTMLInputElement).disabled).toBe(
+				true
+			);
+		});
+
+		it("test_completed_todo_row_remains_editable_and_saves", async () => {
+			const todo = makeTodo({ completed: true });
+			const onUpdate = vi.fn();
+			const { getByText, getByLabelText, getByRole } = render(TodoRow, {
+				props: { todo, onUpdate },
+			});
+			// Completed rows stay fully editable.
+			expect(
+				(getByLabelText("Todo priority") as HTMLSelectElement).disabled
+			).toBe(false);
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			await fireEvent.input(getByLabelText("Todo title"), {
+				target: { value: "Renamed" },
+			});
+			await fireEvent.click(getByRole("button", { name: "Save" }));
+
+			expect(onUpdate).toHaveBeenCalledWith(todo, { title: "Renamed" });
+			// The patch must not carry `completed`.
+			expect(Object.keys(onUpdate.mock.calls[0][1])).toEqual(["title"]);
+		});
 	});
 });

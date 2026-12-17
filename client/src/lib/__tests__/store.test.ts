@@ -240,6 +240,53 @@ describe("todo store mutations", () => {
 		expect(del?.variables).toEqual({ id: "t2" });
 	});
 
+	it("test_update_todo_sends_mutation_and_refetches", async () => {
+		// After the update, the refetch returns the new world (title/priority
+		// changed, date cleared).
+		const updated = todo("t1", "sec-a", 1, {
+			title: "Buy cheese",
+			priority: Priority.High,
+			dueDate: null,
+		});
+		const test = createTestClient((op, vars) => {
+			if (op === "UpdateTodo") return { data: { updateTodo: updated } };
+			if (op === "Todos") return { data: { todos: [updated] } };
+			return defaultHandler(op, vars);
+		});
+		const store = createTodoStore(test.client);
+		await store.load();
+		await store.updateTodo("t1", "Buy cheese", Priority.High, null);
+
+		const update = test.requests.find((r) => r.operationName === "UpdateTodo");
+		// Full-replace variables — clearing the date sends dueDate: null.
+		expect(update?.variables).toEqual({
+			id: "t1",
+			title: "Buy cheese",
+			priority: "HIGH",
+			dueDate: null,
+		});
+		// Refetch after the mutation: state reflects the new todo.
+		const names = test.requests.map((r) => r.operationName);
+		const afterUpdate = names.slice(names.indexOf("UpdateTodo") + 1);
+		expect(afterUpdate).toContain("Todos");
+		expect(afterUpdate).toContain("Sections");
+		expect(store.todosBySection["sec-a"][0].title).toBe("Buy cheese");
+		expect(store.todosBySection["sec-a"][0].dueDate).toBeNull();
+	});
+
+	it("test_update_todo_error_surfaces", async () => {
+		const failing = createTestClient((op, vars) =>
+			op === "UpdateTodo"
+				? { errors: [{ message: "todo not found" }] }
+				: defaultHandler(op, vars)
+		);
+		const store = createTodoStore(failing.client);
+		await expect(
+			store.updateTodo("missing", "x", Priority.Low, null)
+		).rejects.toThrow("todo not found");
+		expect(store.error).toBe("todo not found");
+	});
+
 	it("deleteTodo rejects when the server returns an error so callers can keep the row", async () => {
 		const failing = createTestClient((op, vars) =>
 			op === "DeleteTodo"
