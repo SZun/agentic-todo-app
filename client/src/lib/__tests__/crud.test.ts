@@ -373,3 +373,45 @@ describe("slice-1 core CRUD", () => {
 		expect(highPicker.className).toContain("bg-priority-high");
 	});
 });
+
+describe("TodoBoard card structure (composer as its own card)", () => {
+	it("renders the composer as a card that is a sibling of the sections app card", async () => {
+		const backend = createBackend();
+		const { container } = await renderBoard(backend);
+
+		// The composer is TopBar's form — its own raised panel card.
+		const composer = container.querySelector("form.topbar");
+		expect(composer).toBeTruthy();
+
+		// Sections live inside the app-card wrapper…
+		const appCard = container.querySelector(".app-card");
+		expect(appCard).toBeTruthy();
+		expect(appCard?.querySelector("section.sec")).toBeTruthy();
+
+		// …and the composer sits OUTSIDE it, as a sibling, so the page
+		// background shows in the gap between the two cards. User feedback:
+		// while the composer lived INSIDE the app card there was no visible
+		// background gap between it and the sections.
+		expect(appCard?.contains(composer)).toBe(false);
+		expect(composer?.parentElement).toBe(appCard?.parentElement);
+	});
+
+	it("keeps the 14px card rhythm: TodoBoard's root column gaps its cards", async () => {
+		const backend = createBackend();
+		const { container } = await renderBoard(backend);
+
+		const root = container.firstElementChild as HTMLElement;
+		expect(root.className).toContain("flex");
+		expect(root.className).toContain("flex-col");
+		expect(root.className).toContain("gap-3.5");
+	});
+
+	it("renders no empty app card when there are no sections", async () => {
+		const backend = createBackend();
+		backend.sections.length = 0;
+		const { container } = await renderBoard(backend);
+
+		expect(container.querySelector(".app-card")).toBeNull();
+		expect(container.querySelector("form.topbar")).toBeTruthy();
+	});
+});

@@ -76,8 +76,14 @@
 	}
 </script>
 
-<!-- App-card interior (mockup v11 .app): spacing comes from TopBar/section margins. -->
-<div class="flex flex-col">
+<!-- Card column (mockup v11 rhythm): the composer is its own card (TopBar's
+     raised panel root) and the sections live in their own app card
+     (mockup v11 .app). The gap-3.5 column supplies the 14px page-background
+     gap between them — same rhythm as +page.svelte's header→board gap, so
+     the page reads header — gap — composer — gap — sections (user feedback:
+     the composer must not sit inside the sections card). The toast is
+     fixed-position, so it renders above the cards regardless of placement. -->
+<div class="flex flex-col gap-3.5">
 	<TopBar
 		sections={store.sections}
 		{mode}
@@ -86,16 +92,25 @@
 		onCreateSection={handleCreateSection}
 	/>
 
-	{#each store.sections as section (section.id)}
-		<SectionCard
-			{section}
-			todos={store.todosBySection[section.id] ?? []}
-			onDeleteSection={() => handleDeleteSection(section)}
-			onToggleTodo={handleToggleTodo}
-			onDeleteTodo={handleDeleteTodo}
-			onUpdateTodo={handleUpdateTodo}
-		/>
-	{/each}
+	<!-- Conditional: the card previously always held TopBar, so it never sat
+	     empty; now that it holds only sections, suppress it when there are
+	     none to avoid an empty padded card after deleting the last section. -->
+	{#if store.sections.length > 0}
+		<div
+			class="app-card rounded-card border border-(--color-border-card) bg-surface p-5 shadow-(--shadow-card) max-sm:p-3.5"
+		>
+			{#each store.sections as section (section.id)}
+				<SectionCard
+					{section}
+					todos={store.todosBySection[section.id] ?? []}
+					onDeleteSection={() => handleDeleteSection(section)}
+					onToggleTodo={handleToggleTodo}
+					onDeleteTodo={handleDeleteTodo}
+					onUpdateTodo={handleUpdateTodo}
+				/>
+			{/each}
+		</div>
+	{/if}
 
 	{#if toastVisible && store.error}
 		<div

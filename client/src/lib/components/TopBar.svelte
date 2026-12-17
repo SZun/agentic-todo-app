@@ -145,21 +145,21 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		/* Raised composer panel (user-requested, deviation from mockup v11's
-		   floating controls): wash surface + 1px border + subtle shadow so the
-		   add area reads as a distinct panel, separate from the app card and
-		   from the section bands below. bg-surface would blend into the card,
-		   so the wash token carries the separation in both themes. */
+		/* Raised composer card (user-requested, deviation from mockup v11's
+		   floating controls): surface background — the SAME token as the
+		   header card (bg-surface) and the sections app card, so all three
+		   cards read as one family in both themes — plus 1px border and the
+		   strongest shadow on the page (--shadow-menu), kept intact now that
+		   the form is its own card in TodoBoard's column. Separation comes
+		   from the visible page-background gaps, not a wash tint (the old
+		   wash only made sense while the composer sat inside the app card).
+		   The 14px gaps above/below come from the parent gap-3.5 columns —
+		   no own margin here (it would double them to 28px). */
 		padding: 12px;
-		background-color: var(--color-wash);
+		background-color: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-card);
 		box-shadow: var(--shadow-menu);
-		/* Gap to the first section matches the header→app gap (14px:
-		   mockup .hd-wrap margin-bottom / +page.svelte gap-3.5), so the
-		   rhythm reads header — gap — composer — gap — sections. Deviation
-		   from mockup v11's 18px .topbar margin (user request). */
-		margin-bottom: 14px;
 	}
 
 	.row1,
@@ -179,7 +179,8 @@
 		}
 
 		/* Panel padding tightens so the controls keep their room at 390px;
-		   the 14px bottom gap matches the header→app gap at every viewport. */
+		   the 14px gap to the sections card is the parent column's gap-3.5,
+		   matching the header→board gap at every viewport. */
 		.topbar {
 			padding: 10px;
 		}

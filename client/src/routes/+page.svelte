@@ -11,13 +11,12 @@
 	});
 </script>
 
-<!-- Mockup v11 frame: #fafafa page (body), two centered max-700px cards. -->
+<!-- Mockup v11 frame: #fafafa page (body), centered max-748px column with the
+     14px gap-3.5 rhythm. TodoBoard owns its own cards (composer card +
+     sections app card) so each sits directly in the page column with visible
+     background gaps between them (user feedback: the composer must not live
+     inside the sections card). -->
 <div class="mx-auto flex w-full max-w-[748px] flex-col gap-3.5 p-6">
 	<Header />
-
-	<div
-		class="rounded-card border border-(--color-border-card) bg-surface p-5 shadow-(--shadow-card) max-sm:p-3.5"
-	>
-		<TodoBoard {store} />
-	</div>
+	<TodoBoard {store} />
 </div>
