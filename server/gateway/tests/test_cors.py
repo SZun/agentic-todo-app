@@ -25,6 +25,21 @@ def test_options_preflight_to_graphql_is_allowed():
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
 
 
+def test_pages_origin_is_allowed_by_default():
+    """The GitHub Pages build (https://szun.github.io) talks to a locally
+    running gateway during development, so it must be in the default allowlist."""
+    response = client.options(
+        "/graphql",
+        headers={
+            "Origin": "https://szun.github.io",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://szun.github.io"
+
+
 def test_post_to_graphql_carries_allow_origin_header():
     response = client.post(
         "/graphql",
