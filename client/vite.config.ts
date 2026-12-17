@@ -3,6 +3,8 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
+import { resolveBasePath } from "./base-path.ts";
+
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
@@ -12,7 +14,7 @@ export default defineConfig({
 				fallback: "index.html",
 			}),
 			paths: {
-				base: "/test-app",
+				base: resolveBasePath(),
 			},
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
