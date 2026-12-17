@@ -46,10 +46,11 @@
 		</button>
 		<h2 class="sec-title">{section.title}</h2>
 		<!-- Mockup shows a drag grip here; reorder is not yet a behavior, so the
-		     slot keeps the section-delete affordance, styled as a muted icon. -->
+		     slot keeps the section-delete affordance, styled danger-red like the
+		     todo-row trash (user-requested; deviation from the muted mockup). -->
 		<button
 			type="button"
-			class="grip"
+			class="trash"
 			aria-label="Delete section"
 			onclick={() => onDeleteSection?.()}
 		>
@@ -112,18 +113,20 @@
 		font-weight: 600;
 	}
 
-	.grip {
+	/* Danger-red delete affordance (same token as the todo-row .trash);
+	   layout otherwise unchanged from the mockup grip slot. */
+	.trash {
 		margin-left: auto;
 		display: inline-flex;
 		padding: 2px;
 		border: none;
 		background: none;
-		color: var(--color-grip);
+		color: var(--color-danger);
 		cursor: pointer;
 	}
 
 	.sec-chev:focus-visible,
-	.grip:focus-visible {
+	.trash:focus-visible {
 		outline: 2px solid var(--color-text);
 		outline-offset: 2px;
 		border-radius: 4px;

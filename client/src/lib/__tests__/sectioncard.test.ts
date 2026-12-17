@@ -65,6 +65,17 @@ describe("SectionCard", () => {
 		expect(getByText("Buy milk")).toBeTruthy();
 	});
 
+	it("renders the section trash as a red SVG icon button (mockup .trash / danger token)", () => {
+		const { getByLabelText } = render(SectionCard, {
+			props: { section, todos },
+		});
+		const trash = getByLabelText("Delete section");
+		// Mirrors the todo-row trash: danger-red affordance, not a muted grip.
+		expect(trash.className).toContain("trash");
+		expect(trash.className).not.toContain("grip");
+		expect(trash.querySelector("svg")).toBeTruthy();
+	});
+
 	it("forwards onDeleteSection when the section trash is clicked", async () => {
 		const onDeleteSection = vi.fn();
 		const { getByLabelText } = render(SectionCard, {
