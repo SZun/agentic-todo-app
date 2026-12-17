@@ -36,6 +36,14 @@ os.environ["DATABASE_URL"] = (
 import pytest
 
 
+@pytest.fixture(scope="session")
+def schema():
+    """The merged GraphQL schema (bound to the consolidated package)."""
+    from _todo_app.schema import SCHEMA
+
+    return SCHEMA
+
+
 @pytest.fixture
 async def db():
     """Create tables in ``todo_app_test`` and truncate before each test."""

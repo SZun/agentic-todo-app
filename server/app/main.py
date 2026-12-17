@@ -1,13 +1,15 @@
 """FastAPI app for the consolidated todo backend.
 
-Currently serves CORS + HTTP health; the GraphQL router is mounted in Task 3
-and the auth middleware in Task 7.
+Serves CORS, HTTP health, and the merged GraphQL schema at ``/graphql``;
+the auth middleware lands in Task 7.
 """
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from strawberry.fastapi import GraphQLRouter
 
 from . import settings
+from .schema import SCHEMA
 
 app = FastAPI(title="Todo App API")
 
@@ -19,6 +21,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# One merged schema at one endpoint; the client posts GraphQL here.
+app.include_router(GraphQLRouter(schema=SCHEMA), prefix="/graphql")
 
 
 @app.get("/health")
