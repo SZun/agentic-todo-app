@@ -145,6 +145,16 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+		/* Raised composer panel (user-requested, deviation from mockup v11's
+		   floating controls): wash surface + 1px border + subtle shadow so the
+		   add area reads as a distinct panel, separate from the app card and
+		   from the section bands below. bg-surface would blend into the card,
+		   so the wash token carries the separation in both themes. */
+		padding: 12px;
+		background-color: var(--color-wash);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-card);
+		box-shadow: var(--shadow-menu);
 		margin-bottom: 18px;
 	}
 
@@ -164,8 +174,10 @@
 			min-width: 0;
 		}
 
-		/* Mockup .phone .topbar-m spacing (mockup-v11.html:358). */
+		/* Mockup .phone .topbar-m spacing (mockup-v11.html:358), tightened
+		   panel padding so the controls keep their room at 390px. */
 		.topbar {
+			padding: 10px;
 			margin-bottom: 14px;
 		}
 	}

@@ -84,14 +84,18 @@
 
 <style>
 	.sec {
-		margin-bottom: 8px;
+		margin-bottom: 12px;
 	}
 
+	/* Flat grouping band (no shadow — the raised composer panel above keeps
+	   the strongest separation): tinted wash + subtle 1px border in the same
+	   border language as the panel, so sections read as grouped, not floating. */
 	.sec-hd {
 		display: flex;
 		align-items: center;
 		gap: 8px;
 		padding: 9px 8px;
+		border: 1px solid var(--color-border);
 		border-radius: 8px;
 		background-color: var(--color-wash);
 	}
