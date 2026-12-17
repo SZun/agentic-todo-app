@@ -17,8 +17,8 @@ server_root = str(Path(__file__).resolve().parents[1])
 if server_root not in sys.path:
     sys.path.insert(0, server_root)
 
-from app.db import engine  # noqa: E402  (after sys.path setup)
-from app.models import Base  # noqa: E402
+from app.db import engine  # after sys.path setup
+from app.models import Base
 
 
 async def main() -> None:
