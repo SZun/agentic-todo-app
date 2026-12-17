@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { gql } from "@apollo/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 describe("codegen output", () => {
 	it("generated.ts exists and its Priority enum includes LOW", async () => {
@@ -8,6 +9,44 @@ describe("codegen output", () => {
 		expect(Priority).toBeDefined();
 		// codegen names enum members Low/Medium/High with SCREAMING_SNAKE values
 		expect(Object.values(Priority)).toContain("LOW");
+	});
+});
+
+describe("apiClient GraphQL endpoint", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+		vi.resetModules();
+	});
+
+	// Regression guard: the Task-8 custom-fetch refactor dropped `uri` from
+	// HttpLink, so queries silently went to the page origin's relative
+	// /graphql (GitHub Pages answers 405). The baked VITE_GRAPHQL_URL must be
+	// the request target.
+	it("posts queries to the baked VITE_GRAPHQL_URL, not a relative path", async () => {
+		vi.stubEnv("VITE_GRAPHQL_URL", "https://api.example.com/graphql");
+		const fetchSpy = vi.fn().mockResolvedValue(
+			new Response(JSON.stringify({ data: { sections: [] } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			})
+		);
+		vi.stubGlobal("fetch", fetchSpy);
+		const { apiClient } = await import("../api/client");
+		await apiClient.query({
+			query: gql`
+				query Sections {
+					sections {
+						id
+						title
+						order
+					}
+				}
+			`,
+			fetchPolicy: "no-cache",
+		});
+		expect(fetchSpy).toHaveBeenCalled();
+		expect(fetchSpy.mock.calls[0][0]).toBe("https://api.example.com/graphql");
 	});
 });
 
