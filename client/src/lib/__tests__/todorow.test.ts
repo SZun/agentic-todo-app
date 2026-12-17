@@ -317,9 +317,9 @@ describe("TodoRow", () => {
 			expect(
 				(getByLabelText("Todo priority") as HTMLSelectElement).disabled
 			).toBe(true);
-			expect((getByLabelText("Due date and time") as HTMLInputElement).disabled).toBe(
-				true
-			);
+			expect(
+				(getByLabelText("Due date and time") as HTMLInputElement).disabled
+			).toBe(true);
 		});
 
 		it("test_completed_todo_row_remains_editable_and_saves", async () => {

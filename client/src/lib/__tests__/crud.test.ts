@@ -12,7 +12,13 @@ import {
 	InMemoryCache,
 	Observable,
 } from "@apollo/client";
-import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/svelte";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	waitFor,
+	within,
+} from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import TodoBoard from "../components/TodoBoard.svelte";
 import { Priority, type TodosQuery } from "../graphql/generated";
@@ -343,8 +349,13 @@ describe("slice-1 core CRUD", () => {
 
 	it("test_failed_duplicate_section_create_shows_toast_and_keeps_sections", async () => {
 		const backend = createBackend({ failCreateSection: true });
-		const { getByLabelText, getByPlaceholderText, getByRole, getByText, container } =
-			await renderBoard(backend);
+		const {
+			getByLabelText,
+			getByPlaceholderText,
+			getByRole,
+			getByText,
+			container,
+		} = await renderBoard(backend);
 
 		await fireEvent.change(getByLabelText("Mode"), {
 			target: { value: "section" },

@@ -98,9 +98,9 @@ describe("TopBar (todo mode)", () => {
 		const { getByPlaceholderText, getByLabelText, getByRole } = render(TopBar, {
 			props: { sections, mode: "todo", onCreateTodo },
 		});
-		expect(
-			(getByLabelText("Due date and time") as HTMLInputElement).type
-		).toBe("datetime-local");
+		expect((getByLabelText("Due date and time") as HTMLInputElement).type).toBe(
+			"datetime-local"
+		);
 		await fireEvent.input(getByPlaceholderText("Add a todo…"), {
 			target: { value: "Buy milk" },
 		});

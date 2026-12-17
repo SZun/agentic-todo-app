@@ -147,7 +147,10 @@ describe("SectionCard drag & drop (task 8)", () => {
 	const finalize = (el: Element, items: unknown[]) =>
 		el.dispatchEvent(
 			new CustomEvent("finalize", {
-				detail: { items, info: { trigger: "droppedIntoZone", id: "", source: "pointer" } },
+				detail: {
+					items,
+					info: { trigger: "droppedIntoZone", id: "", source: "pointer" },
+				},
 			})
 		);
 

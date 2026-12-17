@@ -71,7 +71,9 @@
 			aria-hidden="true"
 			use:dragHandle
 			onpointerdown={() => onDragSection?.()}
-		>⠿</span>
+		>
+			⠿
+		</span>
 		<button
 			type="button"
 			class="sec-chev"

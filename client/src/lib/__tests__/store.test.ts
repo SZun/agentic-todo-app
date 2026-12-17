@@ -447,7 +447,9 @@ describe("todo store optimistic reordering", () => {
 	});
 
 	it("test_move_todos_reverts_and_sets_error_on_server_failure", async () => {
-		const test = createBoardClient("moveTodos must list every todo exactly once");
+		const test = createBoardClient(
+			"moveTodos must list every todo exactly once"
+		);
 		const store = createTodoStore(test.client);
 		await store.load();
 		// JSON deep copy: structuredClone cannot clone Svelte's reactive proxy.
@@ -484,15 +486,17 @@ describe("todo store optimistic reordering", () => {
 	});
 
 	it("test_reorder_sections_reverts_and_sets_error_on_server_failure", async () => {
-		const test = createReorderClient("reorderSections must list every section exactly once");
+		const test = createReorderClient(
+			"reorderSections must list every section exactly once"
+		);
 		const store = createTodoStore(test.client);
 		await store.load();
 		// JSON deep copy: structuredClone cannot clone Svelte's reactive proxy.
 		const snapshot = JSON.parse(JSON.stringify(store.sections));
 
-		await expect(
-			store.reorderSections(["sec-b", "sec-a"])
-		).rejects.toThrow("reorderSections must list every section exactly once");
+		await expect(store.reorderSections(["sec-b", "sec-a"])).rejects.toThrow(
+			"reorderSections must list every section exactly once"
+		);
 		expect(store.sections).toEqual(snapshot);
 		expect(store.error).toBe(
 			"reorderSections must list every section exactly once"

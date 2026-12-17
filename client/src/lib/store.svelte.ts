@@ -254,7 +254,10 @@ function applyTodoMoves(
  * Optimistic section reorder: `sections` sorted by the given id order,
  * with `order` renumbered 1..n to match the backend contract. Pure.
  */
-function applySectionReorder(sections: Section[], sectionIds: string[]): Section[] {
+function applySectionReorder(
+	sections: Section[],
+	sectionIds: string[]
+): Section[] {
 	const byId = new Map(sections.map((s) => [s.id, s]));
 	const reordered: Section[] = [];
 	sectionIds.forEach((id, index) => {
@@ -414,9 +417,13 @@ export function createTodoStore(client: ApolloClient): TodoStore {
 			});
 		},
 		async reorderSections(sectionIds: string[]) {
-			await optimisticMutation(REORDER_SECTIONS_MUTATION, { sectionIds }, () => {
-				sections = applySectionReorder(sections, sectionIds);
-			});
+			await optimisticMutation(
+				REORDER_SECTIONS_MUTATION,
+				{ sectionIds },
+				() => {
+					sections = applySectionReorder(sections, sectionIds);
+				}
+			);
 		},
 	};
 }

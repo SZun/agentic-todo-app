@@ -87,9 +87,7 @@ async function renderDndBoard() {
 						observer.next({ data: { todos } });
 						break;
 					default:
-						throw new Error(
-							`unexpected operation: ${operation.operationName}`
-						);
+						throw new Error(`unexpected operation: ${operation.operationName}`);
 				}
 				observer.complete();
 			})
@@ -185,7 +183,11 @@ describe("TodoBoard drag & drop wiring", () => {
 		const { container, reorderSections } = await renderDndBoard();
 		const { sectionStack } = zones(container);
 
-		dispatchFinalize(sectionStack, [sections[1], sections[0]], "droppedIntoZone");
+		dispatchFinalize(
+			sectionStack,
+			[sections[1], sections[0]],
+			"droppedIntoZone"
+		);
 		await drainMicrotasks();
 
 		expect(reorderSections).toHaveBeenCalledTimes(1);
