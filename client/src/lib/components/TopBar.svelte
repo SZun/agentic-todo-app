@@ -153,6 +153,21 @@
 		gap: 6px;
 	}
 
+	/* ≤640px only (mockup .phone .row2 rule, mockup-v11.html:381-385): let the
+	   row2 controls share the width instead of overflowing the viewport. */
+	@media (max-width: 640px) {
+		.row2 > select,
+		.row2 > input {
+			flex: 1;
+			min-width: 0;
+		}
+
+		/* Mockup .phone .topbar-m spacing (mockup-v11.html:358). */
+		.topbar {
+			margin-bottom: 14px;
+		}
+	}
+
 	.inp {
 		flex: 1;
 		min-width: 0;
@@ -182,8 +197,11 @@
 		font-family: inherit;
 	}
 
+	/* Mockup: pastel washes keep BLACK text in both themes (mockup-v11.html:296-310)
+	   — must override .dd's var(--color-text), which is near-white in dark. */
 	.dd-prio {
 		font-weight: 500;
+		color: #171717;
 	}
 
 	.date {
