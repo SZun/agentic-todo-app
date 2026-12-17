@@ -73,3 +73,18 @@ def test_database_url_requires_asyncpg_scheme(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://x:y@localhost:5432/db")
     with pytest.raises(ValueError, match="asyncpg"):
         _reload_settings()
+
+
+def test_libpq_query_params_normalized_for_asyncpg(monkeypatch):
+    """Neon console URLs carry libpq-only params (channel_binding, sslmode);
+    asyncpg rejects them as kwargs and every connection fails. Normalize:
+    drop channel_binding (negotiated automatically over TLS), sslmode -> ssl."""
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql+asyncpg://x:y@ep-pooler.example.com/db"
+        "?channel_binding=require&sslmode=require",
+    )
+    settings = _reload_settings()
+    assert "channel_binding" not in settings.DATABASE_URL
+    assert "sslmode" not in settings.DATABASE_URL
+    assert "ssl=require" in settings.DATABASE_URL

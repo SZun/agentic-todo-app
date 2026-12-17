@@ -6,6 +6,7 @@ Read once at import; tests reload the module after monkeypatching env vars.
 import os
 import secrets
 import uuid
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 DATABASE_URL = os.environ.get(
     "DATABASE_URL",
@@ -21,6 +22,20 @@ if not DATABASE_URL.startswith("postgresql+asyncpg://"):
         f"(got: {DATABASE_URL.split('://', 1)[0]}://...). "
         "Add '+asyncpg' after 'postgresql'."
     )
+
+# Normalize libpq-only query params that asyncpg rejects as kwargs: Neon
+# console URLs carry channel_binding/sslmode, which blow up every connection
+# with TypeError. channel_binding is negotiated automatically over TLS;
+# sslmode maps to asyncpg's ssl=<mode> parameter.
+_parts = urlsplit(DATABASE_URL)
+_query = [
+    ("ssl" if key == "sslmode" else key, value)
+    for key, value in parse_qsl(_parts.query)
+    if key != "channel_binding"
+]
+DATABASE_URL = urlunsplit(
+    (_parts.scheme, _parts.netloc, _parts.path, urlencode(_query), _parts.fragment)
+)
 
 AUTH_ENABLED = os.environ.get("AUTH_ENABLED", "false").strip().lower() in (
     "1",
