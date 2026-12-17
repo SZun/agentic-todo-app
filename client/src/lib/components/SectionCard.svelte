@@ -31,8 +31,10 @@
 	let collapsed = $state(false);
 </script>
 
-<!-- Mockup v11 .sec: flat section — tinted header bar (chevron + title + right
-     affordance), todos indented below. No outer card border, no count. -->
+<!-- Elevation pass (user-requested, deviation from mockup v11's flat .sec):
+     each section is a raised card (surface + border + subtle shadow) with a
+     flat tinted header band inside (chevron + title + right affordance);
+     todos stay quiet below. No count. -->
 <section class="sec">
 	<div class="sec-hd">
 		<button
@@ -83,19 +85,24 @@
 </section>
 
 <style>
+	/* Section card (elevation pass): surface + border + subtle shadow lifts
+	   each section off the app card; the tinted header band stays FLAT inside
+	   (no own border/shadow) so sections read as grouped cards, not a wall of
+	   floating panels — the composer above keeps the stronger shadow-menu. */
 	.sec {
 		margin-bottom: 12px;
+		padding: 8px;
+		background-color: var(--color-surface);
+		border: 1px solid var(--color-border-card);
+		border-radius: var(--radius-card);
+		box-shadow: var(--shadow-card);
 	}
 
-	/* Flat grouping band (no shadow — the raised composer panel above keeps
-	   the strongest separation): tinted wash + subtle 1px border in the same
-	   border language as the panel, so sections read as grouped, not floating. */
 	.sec-hd {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 9px 8px;
-		border: 1px solid var(--color-border);
+		padding: 8px;
 		border-radius: 8px;
 		background-color: var(--color-wash);
 	}
@@ -136,7 +143,9 @@
 		border-radius: 4px;
 	}
 
+	/* Todo rows stay quiet (no shadow): flat hover wash is their only
+	   treatment, keeping the board graded — rows are content, not surfaces. */
 	.todos {
-		padding: 4px 0 8px 24px;
+		padding: 6px 0 2px 24px;
 	}
 </style>

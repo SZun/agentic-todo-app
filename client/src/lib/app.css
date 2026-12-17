@@ -41,10 +41,14 @@
 	--radius-card: 12px; /* page cards */
 	--radius-fab: 16px;
 
-	/* Elevation — M3 levels, used sparingly */
+	/* Elevation — M3 levels, used sparingly. Ladder: card < panel/toast < fab.
+	   In dark the page bg is #000 so shadows read weakly; depth there comes
+	   from the surface steps (#000 → #111 → #171717 → #1c1c1c) plus border
+	   lift (--color-border-card / --color-border), per Material dark practice. */
 	--shadow-fab: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
 	--shadow-menu:
 		0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+	--shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.08);
 
 	/* Type — mockup v11 scale */
 	--text-header: 1.5rem; /* 24px title */

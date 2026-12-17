@@ -11,7 +11,7 @@
 
 <!-- Mockup v11 .hd-wrap: standalone card, icon + Todo (forced text color), round theme toggle at right -->
 <header
-	class="flex items-center gap-3 rounded-card border border-(--color-border-card) bg-surface px-5 py-3.5 max-sm:px-3.5 max-sm:py-2.5"
+	class="flex items-center gap-3 rounded-card border border-(--color-border-card) bg-surface px-5 py-3.5 shadow-(--shadow-card) max-sm:px-3.5 max-sm:py-2.5"
 >
 	<!-- Inline app icon: rounded square in text color, check in surface color (inverts in dark) -->
 	<svg
@@ -40,7 +40,7 @@
 		type="button"
 		aria-label="Toggle theme"
 		onclick={toggleTheme}
-		class="ml-auto flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input text-(--color-text) hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
+		class="ml-auto flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input text-(--color-text) shadow-(--shadow-card) hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
 	>
 		{#if theme === "dark"}
 			<!-- Sun (shown in dark mode) -->

@@ -16,7 +16,7 @@
 	<Header />
 
 	<div
-		class="rounded-card border border-(--color-border-card) bg-surface p-5 max-sm:p-3.5"
+		class="rounded-card border border-(--color-border-card) bg-surface p-5 shadow-(--shadow-card) max-sm:p-3.5"
 	>
 		<TodoBoard {store} />
 	</div>
