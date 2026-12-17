@@ -1,9 +1,9 @@
 """Merged GraphQL schema: health + sections + todos in one surface.
 
-The GraphQL surface is unchanged from the gateway's stitched schema — same
-fields, same arguments, same scalars (Strawberry renders ``uuid.UUID`` as
-``UUID`` and ``datetime.date`` as ``Date`` natively) — so the client's
-generated types stay valid.
+The original stitched-surface fields and arguments are unchanged; Board v2
+adds a ``DateTime`` scalar for todo due dates (``dueDate``) and the
+``moveTodos``/``reorderSections`` mutations. Client types are generated from
+the exported SDL (``server/schema.graphql``) via codegen.
 """
 
 import strawberry

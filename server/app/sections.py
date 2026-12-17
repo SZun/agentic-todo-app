@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from .context import get_user_id
 from .db import async_session
 from .models import Section as SectionModel
+from .validation import check_exact_set
 
 
 class SectionValidationError(Exception):
@@ -104,8 +105,6 @@ class SectionMutation:
         sections is a valid no-op.
         """
         uid = get_user_id()
-        if len(set(section_ids)) != len(section_ids):
-            raise ValueError("Duplicate section id in reorderSections")
 
         async with async_session() as session:
             owned = (
@@ -114,15 +113,12 @@ class SectionMutation:
                 )
             ).scalars().all()
             owned_ids = {row.id for row in owned}
-            for sid in section_ids:
-                if sid not in owned_ids:
-                    raise ValueError(f"Section {sid} not found")
-            missing = sorted(str(i) for i in owned_ids - set(section_ids))
-            if missing:
-                raise ValueError(
-                    "reorderSections must list every section exactly once "
-                    f"(missing: {missing})"
-                )
+            check_exact_set(
+                section_ids,
+                owned_ids,
+                mutation="reorderSections",
+                noun="section",
+            )
 
             by_row = {row.id: row for row in owned}
             for index, sid in enumerate(section_ids):

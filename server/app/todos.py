@@ -17,6 +17,7 @@ from .db import async_session
 from .models import Priority
 from .models import Section as SectionModel
 from .models import Todo as TodoModel
+from .validation import check_exact_set
 
 
 @strawberry.type
@@ -160,11 +161,6 @@ class TodoMutation:
         corrupting order).
         """
         uid = get_user_id()
-        by_id: dict[uuid.UUID, TodoMove] = {}
-        for move in moves:
-            if move.id in by_id:
-                raise ValueError(f"Duplicate todo id in moveTodos: {move.id}")
-            by_id[move.id] = move
 
         async with async_session() as session:
             owned_todos = (
@@ -173,15 +169,12 @@ class TodoMutation:
                 )
             ).scalars().all()
             owned_ids = {row.id for row in owned_todos}
-            for move_id in by_id:
-                if move_id not in owned_ids:
-                    raise ValueError(f"Todo {move_id} not found")
-            missing = sorted(str(i) for i in owned_ids - set(by_id))
-            if missing:
-                raise ValueError(
-                    "moveTodos must list every todo exactly once "
-                    f"(missing: {missing})"
-                )
+            check_exact_set(
+                [move.id for move in moves],
+                owned_ids,
+                mutation="moveTodos",
+                noun="todo",
+            )
 
             owned_sections = {
                 row.id
