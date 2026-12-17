@@ -14,6 +14,7 @@
 import { gql, type ApolloClient, type DocumentNode } from "@apollo/client";
 import { apiClient } from "./api/client";
 import type { Priority } from "./graphql/generated";
+import { createLocalStore } from "./local-store.svelte";
 
 export interface Section {
 	id: string;
@@ -291,5 +292,20 @@ export function createTodoStore(client: ApolloClient): TodoStore {
 	};
 }
 
-/** Module-level singleton bound to the shared apiClient (assembly uses this). */
-export const store: TodoStore = createTodoStore(apiClient);
+/**
+ * Build-time store selection. `VITE_DATA_MODE=local` (set only in the GitHub
+ * Pages workflow) selects the localStorage-backed store so the deployed app
+ * works standalone; anything else — including unset in dev — keeps the
+ * GraphQL store bound to the shared apiClient.
+ */
+export function selectStore(
+	dataMode: string | undefined,
+	storage?: Storage
+): TodoStore {
+	return dataMode === "local"
+		? createLocalStore(storage)
+		: createTodoStore(apiClient);
+}
+
+/** Module-level singleton (assembly uses this); implementation chosen at build time. */
+export const store: TodoStore = selectStore(import.meta.env.VITE_DATA_MODE);
