@@ -155,7 +155,11 @@
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-card);
 		box-shadow: var(--shadow-menu);
-		margin-bottom: 18px;
+		/* Gap to the first section matches the header→app gap (14px:
+		   mockup .hd-wrap margin-bottom / +page.svelte gap-3.5), so the
+		   rhythm reads header — gap — composer — gap — sections. Deviation
+		   from mockup v11's 18px .topbar margin (user request). */
+		margin-bottom: 14px;
 	}
 
 	.row1,
@@ -174,11 +178,10 @@
 			min-width: 0;
 		}
 
-		/* Mockup .phone .topbar-m spacing (mockup-v11.html:358), tightened
-		   panel padding so the controls keep their room at 390px. */
+		/* Panel padding tightens so the controls keep their room at 390px;
+		   the 14px bottom gap matches the header→app gap at every viewport. */
 		.topbar {
 			padding: 10px;
-			margin-bottom: 14px;
 		}
 	}
 
