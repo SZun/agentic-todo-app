@@ -1,4 +1,10 @@
 <script lang="ts">
+	import { logout } from "../auth";
+	import {
+		handleUnauthorized,
+		isAuthEnabled,
+		isLoggedIn,
+	} from "../auth.svelte";
 	import { getTheme, setTheme, type Theme } from "../theme";
 
 	let theme = $state<Theme>(getTheme());
@@ -6,6 +12,11 @@
 	function toggleTheme() {
 		theme = theme === "dark" ? "light" : "dark";
 		setTheme(theme);
+	}
+
+	async function signOut() {
+		await logout();
+		handleUnauthorized();
 	}
 </script>
 
@@ -36,11 +47,22 @@
 		Todo
 	</span>
 
+	{#if isAuthEnabled() && isLoggedIn()}
+		<button
+			type="button"
+			onclick={signOut}
+			class="ml-auto flex h-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input px-3.5 text-sm text-(--color-text) shadow-(--shadow-card) hover:bg-wash active:bg-wash-press transition-colors duration-[120ms] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
+		>
+			Log out
+		</button>
+	{/if}
+
 	<button
 		type="button"
 		aria-label="Toggle theme"
 		onclick={toggleTheme}
-		class="ml-auto flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input text-(--color-text) shadow-(--shadow-card) hover:bg-wash active:bg-wash-press transition-colors duration-[120ms] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
+		class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input text-(--color-text) shadow-(--shadow-card) hover:bg-wash active:bg-wash-press transition-colors duration-[120ms] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
+		class:ml-auto={!(isAuthEnabled() && isLoggedIn())}
 	>
 		{#if theme === "dark"}
 			<!-- Sun (shown in dark mode) -->

@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TOKEN_KEY } from "../auth";
+import { markLoggedIn, setAuthEnabled } from "../auth.svelte";
 import Header from "../components/Header.svelte";
 
 describe("Header", () => {
@@ -48,5 +50,54 @@ describe("Header", () => {
 		expect(src).toContain("transition-colors");
 		expect(src).toContain("motion-reduce:transition-none");
 		expect(src).toContain("active:bg-wash-press");
+	});
+});
+
+describe("Header logout (auth mode)", () => {
+	beforeEach(() => {
+		localStorage.clear();
+	});
+
+	afterEach(() => {
+		cleanup();
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+		setAuthEnabled(false);
+	});
+
+	it("renders a logout button when auth is enabled and a session exists", () => {
+		setAuthEnabled(true);
+		markLoggedIn();
+		render(Header);
+		expect(screen.getByRole("button", { name: /log ?out/i })).toBeTruthy();
+	});
+
+	it("clicking logout posts to the backend and clears the token", async () => {
+		const fetchSpy = vi
+			.fn()
+			.mockResolvedValue(new Response(null, { status: 204 }));
+		vi.stubGlobal("fetch", fetchSpy);
+		vi.stubEnv("VITE_GRAPHQL_URL", "https://api.example.com/graphql");
+		setAuthEnabled(true);
+		markLoggedIn();
+		localStorage.setItem(TOKEN_KEY, "session-token");
+		render(Header);
+		await fireEvent.click(screen.getByRole("button", { name: /log ?out/i }));
+		expect(fetchSpy).toHaveBeenCalledWith(
+			"https://api.example.com/auth/logout",
+			expect.objectContaining({
+				method: "POST",
+				headers: expect.objectContaining({
+					Authorization: "Bearer session-token",
+				}),
+			})
+		);
+		expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+	});
+
+	it("shows no logout button when auth is disabled (dev default)", () => {
+		setAuthEnabled(false);
+		render(Header);
+		expect(screen.queryByRole("button", { name: /log ?out/i })).toBeNull();
 	});
 });
