@@ -38,7 +38,7 @@ mutation CreateTodo(
 	$sectionId: UUID!
 	$title: String!
 	$priority: Priority
-	$dueDate: Date
+	$dueDate: DateTime
 ) {
 	createTodo(
 		sectionId: $sectionId
@@ -60,7 +60,7 @@ mutation UpdateTodo(
 	$id: UUID!
 	$title: String!
 	$priority: Priority!
-	$dueDate: Date
+	$dueDate: DateTime
 ) {
 	updateTodo(id: $id, title: $title, priority: $priority, dueDate: $dueDate) {
 		id
@@ -82,4 +82,24 @@ mutation ToggleTodoCompleted($id: UUID!) {
 
 mutation DeleteTodo($id: UUID!) {
 	deleteTodo(id: $id)
+}
+
+mutation MoveTodos($moves: [TodoMove!]!) {
+	moveTodos(moves: $moves) {
+		id
+		sectionId
+		title
+		priority
+		dueDate
+		completed
+		order
+	}
+}
+
+mutation ReorderSections($sectionIds: [UUID!]!) {
+	reorderSections(sectionIds: $sectionIds) {
+		id
+		title
+		order
+	}
 }

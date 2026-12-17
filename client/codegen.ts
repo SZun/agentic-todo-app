@@ -17,6 +17,7 @@ const config: CodegenConfig = {
 				scalars: {
 					UUID: "string",
 					Date: "string",
+					DateTime: "string",
 				},
 			},
 		},

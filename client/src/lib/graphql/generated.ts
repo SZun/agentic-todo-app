@@ -8,6 +8,12 @@ export enum Priority {
   Medium = 'MEDIUM'
 }
 
+export type TodoMove = {
+  id: string;
+  position: number;
+  sectionId: string;
+};
+
 export type CreateSectionMutationVariables = Exact<{
   title: string;
   order?: number | null | undefined;
@@ -68,3 +74,17 @@ export type DeleteTodoMutationVariables = Exact<{
 
 
 export type DeleteTodoMutation = { deleteTodo: boolean };
+
+export type MoveTodosMutationVariables = Exact<{
+  moves: Array<TodoMove> | TodoMove;
+}>;
+
+
+export type MoveTodosMutation = { moveTodos: Array<{ id: string, sectionId: string, title: string, priority: Priority, dueDate: string | null, completed: boolean, order: number }> };
+
+export type ReorderSectionsMutationVariables = Exact<{
+  sectionIds: Array<string> | string;
+}>;
+
+
+export type ReorderSectionsMutation = { reorderSections: Array<{ id: string, title: string, order: number }> };
