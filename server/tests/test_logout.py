@@ -25,7 +25,11 @@ async def _user_token() -> str:
 
 async def test_logout_valid_token_returns_204_and_kills_session(db, monkeypatch):
     monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+    # create_app() fails fast unless the deployment env vars are present.
     monkeypatch.setenv("AUTH_STATE_SECRET", "test-state-secret")
+    monkeypatch.setenv("GITHUB_CLIENT_ID", "test-client-id")
+    monkeypatch.setenv("GITHUB_CLIENT_SECRET", "test-client-secret")
+    monkeypatch.setenv("ALLOWED_GITHUB_USER", "SZun")
     token = await _user_token()
     app = create_app()
     async with _client(app) as client:

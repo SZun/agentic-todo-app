@@ -6,8 +6,10 @@ sessions when ``AUTH_ENABLED`` is on, plus the GitHub OAuth login/callback and
 logout routes. With auth off (dev) every request runs as ``DEV_USER_ID``.
 """
 
+import logging
 import os
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, Response
@@ -18,6 +20,8 @@ from .auth import revoke_token, verify_token
 from .context import set_user
 from .oauth import AllowedUserError, complete_login, github_login_url, verify_state
 from .schema import SCHEMA
+
+logger = logging.getLogger(__name__)
 
 _UNAUTHORIZED = {"error": "unauthorized"}
 
@@ -75,12 +79,29 @@ def _bearer_from_request(request: Request) -> str | None:
 
 
 def create_app() -> FastAPI:
-    """Build the app; fails fast when auth is on without a stable state secret."""
-    if settings.AUTH_ENABLED and not os.environ.get("AUTH_STATE_SECRET"):
-        raise RuntimeError(
-            "AUTH_STATE_SECRET must be set when AUTH_ENABLED=true "
-            "(serverless instances must share one stable HMAC key)"
-        )
+    """Build the app; fails fast when auth is on with missing configuration.
+
+    Missing GitHub OAuth values fail closed at runtime (login URL with
+    ``client_id=None``, an allowlist that can never match) — surfacing that at
+    startup beats a mysterious "login never works" in production.
+    """
+    if settings.AUTH_ENABLED:
+        missing = [
+            name
+            for name in (
+                "AUTH_STATE_SECRET",
+                "GITHUB_CLIENT_ID",
+                "GITHUB_CLIENT_SECRET",
+                "ALLOWED_GITHUB_USER",
+            )
+            if not os.environ.get(name)
+        ]
+        if missing:
+            raise RuntimeError(
+                "AUTH_ENABLED=true requires these env vars to be set: "
+                f"{', '.join(missing)} (serverless instances must share one "
+                "stable HMAC key and a configured GitHub OAuth app)"
+            )
 
     app = FastAPI(title="Todo App API")
 
@@ -112,6 +133,12 @@ def create_app() -> FastAPI:
             result = await complete_login(code)
         except AllowedUserError:
             return PlainTextResponse("Not allowed", status_code=403)
+        except (httpx.HTTPError, KeyError) as exc:
+            # GitHub-side failure (expired/consumed code, bad client config,
+            # error-shaped 200 body, network): fail closed with a plain page,
+            # never an opaque 500.
+            logger.warning("GitHub callback failed: %r", exc)
+            return PlainTextResponse("Login failed", status_code=403)
         target = f"{settings.FRONTEND_URL.rstrip('/')}/#token={result.token}"
         return Response(status_code=302, headers={"Location": target})
 

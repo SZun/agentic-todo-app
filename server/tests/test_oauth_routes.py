@@ -100,3 +100,63 @@ async def test_callback_allowlist_mismatch_is_403_and_creates_nothing(db, monkey
     async with async_session() as session:
         sessions = (await session.execute(select(Session))).scalars().all()
     assert sessions == []
+
+
+async def test_callback_missing_access_token_is_403(db, monkeypatch):
+    """GitHub can answer 200 with an error body (no access_token); fail closed."""
+    _configure(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/login/oauth/access_token":
+            return httpx.Response(200, json={"error": "incorrect_client_credentials"})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(
+        oauth,
+        "_client",
+        lambda: httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), timeout=5
+        ),
+    )
+    app = create_app()
+    state = oauth.make_state()
+    async with _client(app) as client:
+        response = await client.get(
+            f"/auth/github/callback?code=abc&state={state}"
+        )
+    assert response.status_code == 403
+    async with async_session() as session:
+        sessions = (await session.execute(select(Session))).scalars().all()
+    assert sessions == []
+
+
+async def test_callback_github_token_exchange_failure_is_403(db, monkeypatch):
+    """A non-200 from GitHub (e.g. expired or consumed code) must fail closed.
+
+    Regression guard: ``complete_login`` calls ``raise_for_status()``, which
+    used to escape the callback route as an unhandled 500.
+    """
+    _configure(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/login/oauth/access_token":
+            return httpx.Response(400, json={"error_code": "bad_verification_code"})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(
+        oauth,
+        "_client",
+        lambda: httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), timeout=5
+        ),
+    )
+    app = create_app()
+    state = oauth.make_state()
+    async with _client(app) as client:
+        response = await client.get(
+            f"/auth/github/callback?code=abc&state={state}"
+        )
+    assert response.status_code == 403
+    async with async_session() as session:
+        sessions = (await session.execute(select(Session))).scalars().all()
+    assert sessions == []

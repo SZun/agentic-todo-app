@@ -22,8 +22,11 @@ def _client(app):
 
 def _auth_on(monkeypatch):
     monkeypatch.setattr(settings, "AUTH_ENABLED", True)
-    # create_app() fails fast unless the env var is present.
+    # create_app() fails fast unless the deployment env vars are present.
     monkeypatch.setenv("AUTH_STATE_SECRET", "test-state-secret")
+    monkeypatch.setenv("GITHUB_CLIENT_ID", "test-client-id")
+    monkeypatch.setenv("GITHUB_CLIENT_SECRET", "test-client-secret")
+    monkeypatch.setenv("ALLOWED_GITHUB_USER", "SZun")
 
 
 def _auth_off(monkeypatch):
@@ -102,5 +105,22 @@ async def test_auth_on_valid_token_scopes_resolvers(db, monkeypatch):
 def test_auth_on_without_state_secret_fails_fast(monkeypatch):
     monkeypatch.setattr(settings, "AUTH_ENABLED", True)
     monkeypatch.delenv("AUTH_STATE_SECRET", raising=False)
+    with pytest.raises(RuntimeError):
+        create_app()
+
+
+@pytest.mark.parametrize(
+    "missing", ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "ALLOWED_GITHUB_USER"]
+)
+def test_auth_on_without_github_config_fails_fast(monkeypatch, missing):
+    """Auth on with missing GitHub OAuth config must fail at startup, not at
+    first login: unset values otherwise surface as a mysterious 'login never
+    works' (login URL with client_id=None, allowlist that can never match).
+    """
+    monkeypatch.setattr(settings, "AUTH_ENABLED", True)
+    monkeypatch.setenv("AUTH_STATE_SECRET", "test-state-secret")
+    for name in ("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "ALLOWED_GITHUB_USER"):
+        monkeypatch.setenv(name, "configured-value")
+    monkeypatch.delenv(missing, raising=False)
     with pytest.raises(RuntimeError):
         create_app()
