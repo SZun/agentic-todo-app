@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from .context import get_user_id
 from .db import async_session
 from .models import Priority
+from .models import Section as SectionModel
 from .models import Todo as TodoModel
 
 
@@ -27,6 +28,15 @@ class Todo:
     due_date: datetime | None
     completed: bool
     order: int
+
+
+@strawberry.input
+class TodoMove:
+    """One todo's destination in a moveTodos batch (full-board sync)."""
+
+    id: uuid.UUID
+    section_id: uuid.UUID
+    position: int
 
 
 def _to_graphql(model: TodoModel) -> Todo:
@@ -138,6 +148,77 @@ class TodoMutation:
             todo.due_date = due_date
             await session.commit()
         return _to_graphql(todo)
+
+    @strawberry.mutation
+    async def move_todos(moves: list[TodoMove]) -> list[Todo]:
+        """Reassign todos' sections and orders — full-board sync, all-or-nothing.
+
+        ``moves`` must list every todo owned by the caller exactly once; every
+        ``sectionId`` must be owned by the caller; positions within each target
+        section must be exactly 1..n. Any violation raises ``ValueError`` and
+        nothing is written (stale-tab payloads fail cleanly instead of
+        corrupting order).
+        """
+        uid = get_user_id()
+        by_id: dict[uuid.UUID, TodoMove] = {}
+        for move in moves:
+            if move.id in by_id:
+                raise ValueError(f"Duplicate todo id in moveTodos: {move.id}")
+            by_id[move.id] = move
+
+        async with async_session() as session:
+            owned_todos = (
+                await session.execute(
+                    select(TodoModel).where(TodoModel.user_id == uid)
+                )
+            ).scalars().all()
+            owned_ids = {row.id for row in owned_todos}
+            for move_id in by_id:
+                if move_id not in owned_ids:
+                    raise ValueError(f"Todo {move_id} not found")
+            missing = sorted(str(i) for i in owned_ids - set(by_id))
+            if missing:
+                raise ValueError(
+                    "moveTodos must list every todo exactly once "
+                    f"(missing: {missing})"
+                )
+
+            owned_sections = {
+                row.id
+                for row in (
+                    await session.execute(
+                        select(SectionModel).where(SectionModel.user_id == uid)
+                    )
+                ).scalars().all()
+            }
+            for move in moves:
+                if move.section_id not in owned_sections:
+                    raise ValueError(f"Section {move.section_id} not found")
+
+            positions: dict[uuid.UUID, list[int]] = {}
+            for move in moves:
+                positions.setdefault(move.section_id, []).append(move.position)
+            for section_id, pos_list in positions.items():
+                if sorted(pos_list) != list(range(1, len(pos_list) + 1)):
+                    raise ValueError(
+                        f"Duplicate or out-of-range position in section {section_id}"
+                    )
+
+            by_row = {row.id: row for row in owned_todos}
+            for move in moves:
+                row = by_row[move.id]
+                row.section_id = move.section_id
+                row.order = move.position
+            await session.commit()
+
+            rows = (
+                await session.execute(
+                    select(TodoModel)
+                    .where(TodoModel.user_id == uid)
+                    .order_by(TodoModel.order)
+                )
+            ).scalars().all()
+        return [_to_graphql(row) for row in rows]
 
     @strawberry.mutation
     async def delete_todo(id: uuid.UUID) -> bool:
