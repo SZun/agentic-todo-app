@@ -51,9 +51,11 @@ against official docs).
   uses the Vercel callback. Dev runs without OAuth (see below), so one OAuth
   App suffices.
 - Free-tier revocation history in this industry (Railway, Zeabur, Koyeb,
-  Deno Deploy) means every "free forever" is policy, not contract. Fallbacks:
-  Railway Hobby $5/mo (app+DB, never sleeps) or Neon paid (~$19/mo). Neither
-  is planned; both are one-env-var changes.
+  Deno Deploy) means every "free forever" is policy, not contract.
+  **Hard rule (owner): no credit card and no payment, ever.** There is
+  therefore no paid fallback ladder — if a provider revokes its free tier,
+  the response is to migrate to another card-free option or accept downtime,
+  not to add a billing method.
 
 ## Approaches considered
 
@@ -227,7 +229,7 @@ Still genuinely open (implementation detail, not design):
 |------|------------|
 | Strawberry/FastAPI unverified on Vercel runtime | Spike is the first plan task; fallback options documented |
 | Neon cold-start wake (~0.3–3 s) on first daily use | Accepted; no action needed |
-| Free-tier revocation by any provider | Fallback ladder: Railway $5/mo, Neon paid; env-var-only changes |
+| Free-tier revocation by any provider | No paid fallback (owner rule: no card, no payment, ever) — migrate to another card-free option or accept downtime |
 | Token in localStorage (XSS) | Accepted for single-user app; Svelte escaping, no third-party scripts |
 | GitHub OAuth App single callback URL | Dev runs with AUTH_ENABLED=false; only prod needs OAuth |
 | Vercel Hobby non-commercial ToS | App is personal — compliant |
