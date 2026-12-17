@@ -1,0 +1,28 @@
+[project]
+name = "todo-server"
+version = "0.1.0"
+description = "Workspace root for the gateway, sections, and todos GraphQL services"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "strawberry-graphql[fastapi]",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "httpx",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+    "mypy",
+]
+
+[tool.uv.workspace]
+members = ["gateway", "sections", "todos"]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

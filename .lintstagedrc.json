@@ -1,0 +1,3 @@
+{
+  "!(client/src/lib/graphql/generated.ts)": "prettier --ignore-unknown --write"
+}

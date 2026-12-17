@@ -1,0 +1,1109 @@
+<link
+  rel="icon"
+  href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23171717'/%3E%3Cpath d='M9 16.5l5 5 9-10' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+/>
+<h2>To-Do App — UI Prototype v11 · Option B + dark mode</h2>
+<p class="subtitle">
+  Fixes: header word forced to black · light/dark invert button in the header ·
+  dark mode shown as the third panel.
+</p>
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap"
+/>
+
+<style>
+  .page-wrap {
+    background: #fafafa;
+    padding: 24px;
+    border-radius: 12px;
+  }
+  .app {
+    font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+    color: #171717;
+    background: #fff;
+    border: 1px solid #eaeaea;
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .app-desktop {
+    max-width: 700px;
+    margin: 0 auto;
+  }
+
+  /* Header — icon + Todo (explicit black), theme toggle at right */
+  .hd-wrap {
+    max-width: 700px;
+    margin: 0 auto 14px;
+    background: #fff;
+    border: 1px solid #eaeaea;
+    border-radius: 12px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #171717;
+  }
+  .hd-wrap .title {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #171717;
+  }
+  .hdr-toggle {
+    margin-left: auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid #eaeaea;
+    background: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #171717;
+    flex-shrink: 0;
+  }
+
+  /* Top bar */
+  .topbar {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .inp {
+    flex: 1;
+    min-width: 140px;
+    padding: 9px 12px;
+    border: 1px solid #eaeaea;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #171717;
+    background: #fff;
+    text-align: center;
+    font-family: inherit;
+  }
+  .inp::placeholder {
+    color: #666;
+  }
+  .dd {
+    padding: 6px;
+    border: 1px solid #eaeaea;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #171717;
+    background: #fff;
+    text-align: center;
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+  .dd-narrow {
+    width: 84px;
+  }
+  .dd-prio {
+    width: 88px;
+    font-weight: 500;
+  }
+  .dd-prio.low {
+    background: #dcf5e9;
+    border-color: #dcf5e9;
+  }
+  .dd-prio.med {
+    background: #fdf3d8;
+    border-color: #fdf3d8;
+  }
+  .dd-prio.high {
+    background: #fde8e8;
+    border-color: #fde8e8;
+  }
+  .date {
+    padding: 7px 6px;
+    border: 1px solid #eaeaea;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #171717;
+    background: #fff;
+    width: 122px;
+    text-align: center;
+    flex-shrink: 0;
+    font-family: "Geist Mono", monospace;
+  }
+  .plus {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #0070f3;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.3),
+      0 1px 3px 1px rgb(0 0 0 / 0.15);
+  }
+
+  /* Sections */
+  .sec {
+    margin-bottom: 8px;
+  }
+  .sec-hd {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 8px;
+    border-radius: 8px;
+    background: #f2f2f2;
+  }
+  .sec-chev {
+    color: #666;
+    font-size: 12px;
+    width: 14px;
+  }
+  .sec-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .grip {
+    margin-left: auto;
+    color: #999;
+    font-size: 13px;
+  }
+  .todos {
+    padding: 4px 0 8px 24px;
+  }
+
+  /* To-do rows */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 6px;
+    border-radius: 8px;
+  }
+  .row:hover {
+    background: #f2f2f2;
+  }
+  .state {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .todo-t {
+    flex: 1;
+    font-size: 15px;
+  }
+  .prio {
+    height: 30px;
+    width: 96px;
+    border: none;
+    border-radius: 9999px;
+    font-size: 12px;
+    color: #171717;
+    text-align: center;
+    flex-shrink: 0;
+    font-weight: 500;
+    font-family: inherit;
+  }
+  .prio.low {
+    background: #dcf5e9;
+  }
+  .prio.med {
+    background: #fdf3d8;
+  }
+  .prio.high {
+    background: #fde8e8;
+  }
+  .rdate {
+    width: 128px;
+    padding: 5px 6px;
+    border: 1px solid #eaeaea;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #171717;
+    background: #fff;
+    text-align: center;
+    flex-shrink: 0;
+    font-family: "Geist Mono", monospace;
+  }
+  .trash {
+    color: #e5484d;
+    background: none;
+    border: none;
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .done .todo-t {
+    color: #666;
+    text-decoration: line-through;
+  }
+  .anno {
+    font-size: 13px;
+    color: #666;
+    margin-top: 12px;
+    line-height: 1.7;
+  }
+  .anno b {
+    color: #171717;
+  }
+
+  /* ===== DARK theme overrides ===== */
+  .dark.page-wrap {
+    background: #000;
+  }
+  .dark .hd-wrap {
+    background: #111;
+    border-color: #2e2e2e;
+    color: #fafafa;
+  }
+  .dark .hd-wrap .title {
+    color: #fafafa;
+  }
+  .dark .hd-wrap > svg rect {
+    fill: #fafafa;
+  }
+  .dark .hd-wrap > svg path {
+    stroke: #111;
+  }
+  .dark .hdr-toggle {
+    background: #171717;
+    border-color: #333;
+    color: #fafafa;
+  }
+  .dark .app {
+    background: #111;
+    border-color: #2e2e2e;
+    color: #fafafa;
+  }
+  .dark .inp,
+  .dark .dd,
+  .dark .date,
+  .dark .rdate {
+    background: #171717;
+    border-color: #333;
+    color: #fafafa;
+  }
+  .dark .inp::placeholder {
+    color: #888;
+  }
+  .dark .dd-prio.low {
+    background: #dcf5e9;
+    border-color: #dcf5e9;
+    color: #171717;
+  }
+  .dark .dd-prio.med {
+    background: #fdf3d8;
+    border-color: #fdf3d8;
+    color: #171717;
+  }
+  .dark .dd-prio.high {
+    background: #fde8e8;
+    border-color: #fde8e8;
+    color: #171717;
+  }
+  .dark .sec-hd {
+    background: #1c1c1c;
+  }
+  .dark .sec-chev {
+    color: #999;
+  }
+  .dark .grip {
+    color: #555;
+  }
+  .dark .row:hover {
+    background: #1c1c1c;
+  }
+  .dark .done .todo-t {
+    color: #888;
+  }
+
+  /* Mobile frame */
+  .phone {
+    width: 390px;
+    margin: 0 auto;
+    background: #fafafa;
+    border: 2px solid #171717;
+    border-radius: 24px;
+    padding: 14px;
+    font-family: "Geist", ui-sans-serif, system-ui, sans-serif;
+    color: #171717;
+  }
+  .phone .hd-wrap {
+    max-width: none;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+  }
+  .phone .hd-wrap .title {
+    font-size: 20px;
+  }
+  .phone .hd-wrap svg {
+    width: 26px;
+    height: 26px;
+  }
+  .phone .app {
+    padding: 14px;
+  }
+  .phone .topbar-m {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .phone .row1 {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .phone .row2 {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .phone .row1 .inp {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 14px;
+  }
+  .phone .row1 .dd {
+    width: auto;
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  .phone .row2 > select,
+  .phone .row2 > input {
+    flex: 1;
+    min-width: 0;
+  }
+  .phone .dd {
+    width: auto;
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  .phone .dd-prio {
+    width: auto;
+  }
+  .phone .date {
+    width: auto;
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  .phone .plus {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+  .phone .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 2px;
+    flex-wrap: wrap;
+  }
+  .phone .todo-t {
+    flex: 1;
+    font-size: 15px;
+  }
+  .phone .sub {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+    padding-left: 28px;
+  }
+  .phone .sub > * {
+    flex: 1;
+    min-width: 0;
+  }
+  .phone .prio {
+    width: auto;
+  }
+  .phone .rdate {
+    width: auto;
+  }
+</style>
+<div class="mockup">
+  <div class="mockup-header">Desktop — Light</div>
+  <div class="mockup-body">
+    <div class="page-wrap">
+      <div class="hd-wrap">
+        <svg width="30" height="30" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="8" fill="#171717" />
+          <path
+            d="M9 16.5l5 5 9-10"
+            fill="none"
+            stroke="#fff"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="title">Todo</span>
+        <span class="hdr-toggle"
+          ><svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg
+        ></span>
+      </div>
+      <div class="app app-desktop">
+        <div class="topbar">
+          <input class="inp" placeholder="Add a todo…" disabled />
+          <select class="dd dd-narrow" disabled>
+            <option>Section</option>
+            <option selected>Todo</option>
+          </select>
+          <select class="dd dd-narrow" disabled>
+            <option>Work</option>
+            <option>Personal</option>
+          </select>
+          <select class="dd dd-prio low" disabled>
+            <option selected>Low</option>
+            <option>Medium</option>
+            <option>High</option>
+          </select>
+          <input class="date" type="date" disabled />
+          <span class="plus"
+            ><svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#fff"
+              stroke-width="2.5"
+            >
+              <path d="M12 5v14M5 12h14" /></svg
+          ></span>
+        </div>
+        <div class="sec">
+          <div class="sec-hd">
+            <span class="sec-chev">▾</span><span class="sec-title">Work</span
+            ><span class="grip">⠿</span>
+          </div>
+          <div class="todos">
+            <div class="row">
+              <span class="state"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#999"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" /></svg
+              ></span>
+              <span class="todo-t">Write design doc</span>
+              <select class="prio high" disabled>
+                <option>High</option>
+              </select>
+              <input class="rdate" type="date" value="2026-12-18" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div class="row">
+              <span class="state"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#999"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" /></svg
+              ></span>
+              <span class="todo-t">Review PR #42</span>
+              <select class="prio med" disabled>
+                <option>Medium</option>
+              </select>
+              <input class="rdate" type="date" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div class="row done">
+              <span class="state">✅</span>
+              <span class="todo-t">Set up repository</span>
+              <select class="prio low" disabled>
+                <option>Low</option>
+              </select>
+              <input class="rdate" type="date" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="sec-hd">
+            <span class="sec-chev">▾</span
+            ><span class="sec-title">Personal</span><span class="grip">⠿</span>
+          </div>
+          <div class="todos">
+            <div class="row">
+              <span class="state"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#999"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" /></svg
+              ></span>
+              <span class="todo-t">Book flight to Lisbon</span>
+              <select class="prio med" disabled>
+                <option>Medium</option>
+              </select>
+              <input class="rdate" type="date" value="2026-12-20" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div class="row">
+              <span class="state"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#999"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" /></svg
+              ></span>
+              <span class="todo-t">Water the plants</span>
+              <select class="prio low" disabled>
+                <option>Low</option>
+              </select>
+              <input class="rdate" type="date" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="mockup">
+  <div class="mockup-header">Desktop — Dark (toggle in header)</div>
+  <div class="mockup-body">
+    <div class="page-wrap dark">
+      <div class="hd-wrap">
+        <svg width="30" height="30" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="8" fill="#171717" />
+          <path
+            d="M9 16.5l5 5 9-10"
+            fill="none"
+            stroke="#fff"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="title">Todo</span>
+        <span class="hdr-toggle"
+          ><svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+            /></svg
+        ></span>
+      </div>
+      <div class="app app-desktop">
+        <div class="topbar">
+          <input class="inp" placeholder="Add a todo…" disabled />
+          <select class="dd dd-narrow" disabled>
+            <option>Section</option>
+            <option selected>Todo</option>
+          </select>
+          <select class="dd dd-narrow" disabled>
+            <option>Work</option>
+            <option>Personal</option>
+          </select>
+          <select class="dd dd-prio low" disabled>
+            <option selected>Low</option>
+            <option>Medium</option>
+            <option>High</option>
+          </select>
+          <input class="date" type="date" disabled />
+          <span class="plus"
+            ><svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#fff"
+              stroke-width="2.5"
+            >
+              <path d="M12 5v14M5 12h14" /></svg
+          ></span>
+        </div>
+        <div class="sec">
+          <div class="sec-hd">
+            <span class="sec-chev">▾</span><span class="sec-title">Work</span
+            ><span class="grip">⠿</span>
+          </div>
+          <div class="todos">
+            <div class="row">
+              <span class="state"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#999"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" /></svg
+              ></span>
+              <span class="todo-t">Write design doc</span>
+              <select class="prio high" disabled>
+                <option>High</option>
+              </select>
+              <input class="rdate" type="date" value="2026-12-18" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div class="row">
+              <span class="state"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#999"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" /></svg
+              ></span>
+              <span class="todo-t">Review PR #42</span>
+              <select class="prio med" disabled>
+                <option>Medium</option>
+              </select>
+              <input class="rdate" type="date" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div class="row done">
+              <span class="state">✅</span>
+              <span class="todo-t">Set up repository</span>
+              <select class="prio low" disabled>
+                <option>Low</option>
+              </select>
+              <input class="rdate" type="date" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="sec-hd">
+            <span class="sec-chev">▾</span
+            ><span class="sec-title">Personal</span><span class="grip">⠿</span>
+          </div>
+          <div class="todos">
+            <div class="row">
+              <span class="state"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#999"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" /></svg
+              ></span>
+              <span class="todo-t">Book flight to Lisbon</span>
+              <select class="prio med" disabled>
+                <option>Medium</option>
+              </select>
+              <input class="rdate" type="date" value="2026-12-20" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div class="row">
+              <span class="state"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#999"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" /></svg
+              ></span>
+              <span class="todo-t">Water the plants</span>
+              <select class="prio low" disabled>
+                <option>Low</option>
+              </select>
+              <input class="rdate" type="date" disabled />
+              <button class="trash">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="mockup">
+  <div class="mockup-header">Mobile (390px) — Light, same Option B flow</div>
+  <div class="mockup-body">
+    <div class="page-wrap">
+      <div class="phone">
+        <div class="hd-wrap">
+          <svg width="26" height="26" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="8" fill="#171717" />
+            <path
+              d="M9 16.5l5 5 9-10"
+              fill="none"
+              stroke="#fff"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span class="title">Todo</span>
+          <span class="hdr-toggle"
+            ><svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg
+          ></span>
+        </div>
+        <div class="app">
+          <div class="topbar-m">
+            <div class="row1">
+              <input class="inp" placeholder="Add a todo…" disabled />
+              <select class="dd" disabled>
+                <option>Section</option>
+                <option selected>Todo</option>
+              </select>
+            </div>
+            <div class="row2">
+              <select class="dd" disabled>
+                <option>Work</option>
+                <option>Personal</option>
+              </select>
+              <select class="dd dd-prio low" disabled>
+                <option selected>Low</option>
+                <option>Medium</option>
+                <option>High</option>
+              </select>
+              <input class="date" type="date" disabled />
+              <span class="plus"
+                ><svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#fff"
+                  stroke-width="2.5"
+                >
+                  <path d="M12 5v14M5 12h14" /></svg
+              ></span>
+            </div>
+          </div>
+          <div class="sec">
+            <div class="sec-hd">
+              <span class="sec-chev">▾</span><span class="sec-title">Work</span
+              ><span class="grip">⠿</span>
+            </div>
+            <div class="todos">
+              <div class="row">
+                <span class="state"
+                  ><svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#999"
+                    stroke-width="2"
+                  >
+                    <circle cx="12" cy="12" r="9" /></svg
+                ></span>
+                <span class="todo-t">Write design doc</span>
+                <button class="trash">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <path
+                      d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                    />
+                  </svg>
+                </button>
+                <div class="sub">
+                  <select class="prio high" disabled>
+                    <option>High</option>
+                  </select>
+                  <input
+                    class="rdate"
+                    type="date"
+                    value="2026-12-18"
+                    disabled
+                  />
+                </div>
+              </div>
+              <div class="row done">
+                <span class="state">✅</span>
+                <span class="todo-t">Set up repository</span>
+                <button class="trash">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <path
+                      d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                    />
+                  </svg>
+                </button>
+                <div class="sub">
+                  <select class="prio low" disabled>
+                    <option>Low</option>
+                  </select>
+                  <input class="rdate" type="date" disabled />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="sec">
+            <div class="sec-hd">
+              <span class="sec-chev">▾</span
+              ><span class="sec-title">Personal</span
+              ><span class="grip">⠿</span>
+            </div>
+            <div class="todos">
+              <div class="row">
+                <span class="state"
+                  ><svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#999"
+                    stroke-width="2"
+                  >
+                    <circle cx="12" cy="12" r="9" /></svg
+                ></span>
+                <span class="todo-t">Book flight to Lisbon</span>
+                <button class="trash">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <path
+                      d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6"
+                    />
+                  </svg>
+                </button>
+                <div class="sub">
+                  <select class="prio med" disabled>
+                    <option>Medium</option>
+                  </select>
+                  <input
+                    class="rdate"
+                    type="date"
+                    value="2026-12-20"
+                    disabled
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="anno">
+  <b>What changed in v11:</b>
+  1. The header word <b>"Todo"</b> is forced to true black (#171717) in light
+  mode and near-white (#fafafa) in dark mode — no more gray. 2. New
+  <b>invert button</b> at the right of the header: a moon icon in light mode,
+  sun icon in dark mode. It toggles the whole app between light and dark. 3.
+  <b>Dark mode</b> (third panel): Geist dark surfaces — #000 page, #111 cards,
+  #171717 inputs, #333 borders, #fafafa text; priority chips keep their pastel
+  washes with black text (M3 tonal containers work in both themes); blue +
+  button unchanged; hover wash #1c1c1c.
+</div>
+
+<div class="options" style="margin-top: 12px">
+  <div class="option" data-choice="approve" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Approve</h3>
+      <p>
+        Fold Option B + dark mode tokens into the design doc, commit research +
+        prototype, then finish the implementation plan.
+      </p>
+    </div>
+  </div>
+  <div class="option" data-choice="changes" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Deny — more changes</h3>
+      <p>Tell me what to change in the terminal; I'll push a v12.</p>
+    </div>
+  </div>
+</div>

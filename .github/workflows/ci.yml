@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  client:
+    name: Client (format, typecheck, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Prettier check
+        run: pnpm exec prettier --check .
+      - name: svelte-check
+        run: pnpm run check
+      - name: Vitest
+        run: pnpm test
+
+  server:
+    name: Server (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Sync uv workspace
+        run: uv sync
+        working-directory: server
+      - name: Create test databases
+        # The service container only creates the default database; run the
+        # repo's init SQL to create sections_db/todos_db/sections_test/todos_test
+        # with the credentials the apps' test settings expect (postgres:postgres).
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f server/compose/init-databases.sql
+        env:
+          PGPASSWORD: postgres
+      - name: Gateway — lint, typecheck, test
+        working-directory: server/gateway
+        run: |
+          uv run ruff check .
+          uv run mypy .
+          uv run pytest
+      - name: Sections — lint, typecheck, test
+        working-directory: server/sections
+        run: |
+          uv run ruff check .
+          uv run mypy .
+          uv run pytest
+      - name: Todos — lint, typecheck, test
+        working-directory: server/todos
+        run: |
+          uv run ruff check .
+          uv run mypy .
+          uv run pytest

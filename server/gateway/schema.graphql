@@ -1,0 +1,55 @@
+"""
+Date (isoformat)
+"""
+scalar Date
+
+type Mutation {
+  createSection(title: String!, order: Int = null): Section!
+  deleteSection(id: UUID!): Boolean!
+  createTodo(
+    sectionId: UUID!
+    title: String!
+    priority: Priority! = LOW
+    dueDate: Date = null
+  ): Todo!
+  updateTodo(
+    id: UUID!
+    title: String!
+    priority: Priority!
+    dueDate: Date = null
+  ): Todo!
+  toggleTodoCompleted(id: UUID!): Todo!
+  deleteTodo(id: UUID!): Boolean!
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+type Query {
+  health: String!
+  sections: [Section!]!
+  section(id: UUID!): Section
+  todos(sectionId: UUID = null): [Todo!]!
+  todo(id: UUID!): Todo
+}
+
+type Section {
+  id: UUID!
+  title: String!
+  order: Int!
+}
+
+type Todo {
+  id: UUID!
+  sectionId: UUID!
+  title: String!
+  priority: Priority!
+  dueDate: Date
+  completed: Boolean!
+  order: Int!
+}
+
+scalar UUID

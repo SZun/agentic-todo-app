@@ -1,0 +1,9 @@
+pnpm exec lint-staged
+
+# Fast client check — only when this commit actually touches client files.
+# Full client gates (prettier, svelte-check, vitest) still run in CI on every
+# push/PR, so backend-only commits don't get blocked by unrelated client WIP.
+if git diff --cached --name-only | grep -q '^client/'; then
+	pnpm --dir client exec svelte-kit sync
+	pnpm --dir client exec svelte-check --tsconfig ./tsconfig.json
+fi

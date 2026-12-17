@@ -3,6 +3,7 @@
 Date: 2026-12-16
 Status: Approved (UI finalized via mockup v11 — Option B design system + dark mode)
 Size: Project (full design)
+Visual authority: `docs/design/mockup-v11.html` (committed) — its CSS is the binding spec for typography, colors, spacing, structure, icon shapes, dark-mode values, and the ≤640px mobile layout.
 
 ## Intent and Why
 
