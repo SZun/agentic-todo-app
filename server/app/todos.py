@@ -7,7 +7,7 @@ auto-increments per section.
 """
 
 import uuid
-from datetime import date
+from datetime import datetime
 
 import strawberry
 from sqlalchemy import func, select
@@ -24,7 +24,7 @@ class Todo:
     section_id: uuid.UUID
     title: str
     priority: Priority
-    due_date: date | None
+    due_date: datetime | None
     completed: bool
     order: int
 
@@ -77,7 +77,7 @@ class TodoMutation:
         section_id: uuid.UUID,
         title: str,
         priority: Priority = Priority.LOW,
-        due_date: date | None = None,
+        due_date: datetime | None = None,
     ) -> Todo:
         uid = get_user_id()
         async with async_session() as session:
@@ -121,7 +121,7 @@ class TodoMutation:
         id: uuid.UUID,
         title: str,
         priority: Priority,
-        due_date: date | None = None,
+        due_date: datetime | None = None,
     ) -> Todo:
         uid = get_user_id()
         async with async_session() as session:

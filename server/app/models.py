@@ -7,7 +7,7 @@ is a resolver-level filter, not RLS).
 
 import enum
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
@@ -55,7 +55,7 @@ class Todo(Base):
         nullable=False,
         server_default=text("'LOW'"),
     )
-    due_date: Mapped[date | None]
+    due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed: Mapped[bool] = mapped_column(default=False)
     order: Mapped[int]
 

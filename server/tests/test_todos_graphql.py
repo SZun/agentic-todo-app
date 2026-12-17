@@ -5,6 +5,7 @@ comes from the ``schema`` fixture and ``db`` prepares ``todo_app_test``.
 """
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -56,12 +57,18 @@ async def test_create_todo_requires_section(db, schema):
     assert data["todos"] == []
 
 
-async def test_due_date_round_trips_without_timezone_shift(db, schema):
-    todo = await _create_todo(schema, uuid.uuid4(), "Release", ', dueDate: "2026-12-18"')
-    assert todo["dueDate"] == "2026-12-18"
+async def test_due_date_round_trips_as_datetime(db, schema):
+    todo = await _create_todo(
+        schema, uuid.uuid4(), "Release", ', dueDate: "2026-12-18T14:30:00+00:00"'
+    )
+    assert datetime.fromisoformat(todo["dueDate"]) == datetime(
+        2026, 12, 18, 14, 30, tzinfo=UTC
+    )
 
     data = await _execute(schema, f'{{ todo(id: "{todo["id"]}") {{ dueDate }} }}')
-    assert data["todo"]["dueDate"] == "2026-12-18"
+    assert datetime.fromisoformat(data["todo"]["dueDate"]) == datetime(
+        2026, 12, 18, 14, 30, tzinfo=UTC
+    )
 
 
 async def test_toggle_completed_flips_and_returns_todo(db, schema):
@@ -103,14 +110,16 @@ async def test_update_todo_changes_title_priority_and_date(db, schema):
         schema,
         _mutation(
             f'updateTodo(id: "{todo["id"]}", title: "Final", priority: HIGH, '
-            f'dueDate: "2026-12-31") {TODO_FIELDS}'
+            f'dueDate: "2026-12-31T09:00:00+00:00") {TODO_FIELDS}'
         ),
     )
     updated = data["updateTodo"]
     assert updated["id"] == todo["id"]
     assert updated["title"] == "Final"
     assert updated["priority"] == "HIGH"
-    assert updated["dueDate"] == "2026-12-31"
+    assert datetime.fromisoformat(updated["dueDate"]) == datetime(
+        2026, 12, 31, 9, 0, tzinfo=UTC
+    )
     assert updated["completed"] is False
     assert updated["order"] == original_order
 
@@ -119,7 +128,9 @@ async def test_update_todo_changes_title_priority_and_date(db, schema):
     reloaded = data["todo"]
     assert reloaded["title"] == "Final"
     assert reloaded["priority"] == "HIGH"
-    assert reloaded["dueDate"] == "2026-12-31"
+    assert datetime.fromisoformat(reloaded["dueDate"]) == datetime(
+        2026, 12, 31, 9, 0, tzinfo=UTC
+    )
     assert reloaded["order"] == original_order
 
 
@@ -139,8 +150,10 @@ async def test_update_todo_does_not_change_completed(db, schema):
 
 
 async def test_update_todo_can_clear_due_date(db, schema):
-    todo = await _create_todo(schema, uuid.uuid4(), "Deadline", ', dueDate: "2026-12-18"')
-    assert todo["dueDate"] == "2026-12-18"
+    todo = await _create_todo(
+        schema, uuid.uuid4(), "Deadline", ', dueDate: "2026-12-18T14:30:00+00:00"'
+    )
+    assert todo["dueDate"] is not None
 
     data = await _execute(
         schema,
