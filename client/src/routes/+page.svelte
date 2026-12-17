@@ -29,7 +29,7 @@
 		sections app card) so each sits directly in the page column with visible
 		background gaps between them (user feedback: the composer must not live
 		inside the sections card). -->
-	<div class="mx-auto flex w-full max-w-[748px] flex-col gap-3.5 p-6">
+	<div class="mx-auto flex w-full max-w-[960px] flex-col gap-3.5 p-6">
 		<Header />
 		<TodoBoard {store} />
 	</div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Priority, type SectionsQuery } from "../graphql/generated";
+	import { toUtcIso } from "../datetime";
 
 	type Section = SectionsQuery["sections"][number];
 	type Mode = "todo" | "section";
@@ -58,7 +59,7 @@
 				title: title.trim(),
 				sectionId,
 				priority,
-				dueDate: dueDate || null,
+				dueDate: dueDate ? toUtcIso(dueDate) : null,
 			});
 		} else {
 			onCreateSection?.({ title: title.trim() });
@@ -116,8 +117,8 @@
 				<option value={Priority.High}>High</option>
 			</select>
 			<input
-				type="date"
-				aria-label="Due date"
+				type="datetime-local"
+				aria-label="Due date and time"
 				bind:value={dueDate}
 				class="date bg-input border-border"
 			/>
@@ -330,7 +331,7 @@
 		}
 
 		.date {
-			width: 122px;
+			width: 190px;
 			padding: 7px 6px;
 		}
 	}

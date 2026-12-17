@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Priority, type TodosQuery } from "../graphql/generated";
+	import { toLocalInputValue, toUtcIso } from "../datetime";
 
 	type Todo = TodosQuery["todos"][number];
 	type TodoPatch = {
@@ -158,14 +159,14 @@
 			<option value={Priority.High}>High</option>
 		</select>
 		<input
-			type="date"
+			type="datetime-local"
 			disabled={editing}
-			value={todo.dueDate ?? ""}
-			aria-label="Due date"
+			value={toLocalInputValue(todo.dueDate)}
+			aria-label="Due date and time"
 			class="rdate bg-input border-border"
 			onchange={(e) => {
 				const value = (e.currentTarget as HTMLInputElement).value;
-				onUpdate?.(todo, { dueDate: value === "" ? null : value });
+				onUpdate?.(todo, { dueDate: value === "" ? null : toUtcIso(value) });
 			}}
 		/>
 	</div>
@@ -245,7 +246,7 @@
 	}
 
 	.rdate {
-		width: 128px;
+		width: 190px;
 		padding: 5px 6px;
 		border-width: 1px;
 		border-style: solid;

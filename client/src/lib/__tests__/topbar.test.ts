@@ -65,11 +65,15 @@ describe("TopBar (todo mode)", () => {
 		});
 	});
 
-	it("emits onCreateTodo with the chosen priority and due date", async () => {
+	// Task 7 contract: the composer date input is a `datetime-local` field
+	// (always visible) and submits a UTC ISO string — not the bare `date`.
+	it("test_composer_datetime_input_sends_utc_iso", async () => {
 		const onCreateTodo = vi.fn();
 		const { getByPlaceholderText, getByLabelText, getByRole } = render(TopBar, {
 			props: { sections, mode: "todo", onCreateTodo },
 		});
+		const date = getByLabelText("Due date and time") as HTMLInputElement;
+		expect(date.type).toBe("datetime-local");
 		await fireEvent.input(getByPlaceholderText("Add a todo…"), {
 			target: { value: "Renew passport" },
 		});
@@ -79,15 +83,37 @@ describe("TopBar (todo mode)", () => {
 		await fireEvent.change(getByLabelText("Priority"), {
 			target: { value: Priority.High },
 		});
-		await fireEvent.input(getByLabelText("Due date"), {
-			target: { value: "2026-12-20" },
-		});
+		await fireEvent.input(date, { target: { value: "2026-12-20T09:00" } });
 		await fireEvent.click(getByRole("button", { name: "Add" }));
 		expect(onCreateTodo).toHaveBeenCalledWith({
 			title: "Renew passport",
 			sectionId: "section-2",
 			priority: Priority.High,
-			dueDate: "2026-12-20",
+			dueDate: new Date("2026-12-20T09:00").toISOString(),
+		});
+	});
+
+	it("test_composer_empty_datetime_sends_null", async () => {
+		const onCreateTodo = vi.fn();
+		const { getByPlaceholderText, getByLabelText, getByRole } = render(TopBar, {
+			props: { sections, mode: "todo", onCreateTodo },
+		});
+		expect(
+			(getByLabelText("Due date and time") as HTMLInputElement).type
+		).toBe("datetime-local");
+		await fireEvent.input(getByPlaceholderText("Add a todo…"), {
+			target: { value: "Buy milk" },
+		});
+		await fireEvent.change(getByLabelText("Section"), {
+			target: { value: "section-1" },
+		});
+		// Date input left untouched (empty) → null dueDate, shape unchanged.
+		await fireEvent.click(getByRole("button", { name: "Add" }));
+		expect(onCreateTodo).toHaveBeenCalledWith({
+			title: "Buy milk",
+			sectionId: "section-1",
+			priority: Priority.Low,
+			dueDate: null,
 		});
 	});
 
@@ -158,7 +184,7 @@ describe("TopBar (todo mode)", () => {
 		// row2: section list, priority, date, add — all after row1 in DOM
 		expect(row2?.contains(getByLabelText("Section"))).toBe(true);
 		expect(row2?.contains(getByLabelText("Priority"))).toBe(true);
-		expect(row2?.querySelector('input[type="date"]')).toBeTruthy();
+		expect(row2?.querySelector('input[type="datetime-local"]')).toBeTruthy();
 		expect(row2?.contains(getByLabelText("Add"))).toBe(true);
 	});
 
@@ -197,6 +223,18 @@ describe("TopBar (todo mode)", () => {
 		expect(css).toMatch(/\.dd:not\(\.dd-prio\):hover|\.dd:hover[^{]*{/);
 		expect(css).toContain(".date:hover");
 	});
+
+	// Task 7: the datetime field widened 122px → 190px in the desktop rule;
+	// mobile keeps its flex-share behavior (structural source assertion, the
+	// pattern used for the hover tests — jsdom doesn't compute media queries).
+	it("desktop composer date input is 190px wide with mobile flex intact", () => {
+		const css = readFileSync(
+			resolve(process.cwd(), "src/lib/components/TopBar.svelte"),
+			"utf8"
+		);
+		expect(css).toMatch(/\.date\s*{[^}]*width:\s*190px/);
+		expect(css).toMatch(/@media \(max-width: 640px\)[\s\S]*\.row2 > input/);
+	});
 });
 
 describe("TopBar (section mode)", () => {
@@ -213,7 +251,7 @@ describe("TopBar (section mode)", () => {
 			{ props: { sections, mode: "section" } }
 		);
 		expect(getByPlaceholderText("New section…")).toBeTruthy();
-		expect(queryByLabelText("Due date")).toBeNull();
+		expect(queryByLabelText("Due date and time")).toBeNull();
 		expect(queryByText("Low")).toBeNull();
 	});
 

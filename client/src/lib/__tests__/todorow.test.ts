@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Priority, type TodosQuery } from "../graphql/generated";
+import { toLocalInputValue } from "../datetime";
 import TodoRow from "../components/TodoRow.svelte";
 
 type Todo = TodosQuery["todos"][number];
@@ -76,13 +77,14 @@ describe("TodoRow", () => {
 		}
 	);
 
-	// Legitimate update: the due date is now editable in place.
-	it("displays the due date in an editable mockup rdate control", () => {
-		const { getByLabelText } = render(TodoRow, {
-			props: { todo: makeTodo({ dueDate: "2026-12-20" }) },
-		});
-		const date = getByLabelText("Due date") as HTMLInputElement;
-		expect(date.value).toBe("2026-12-20");
+	// Task 7 contract: the row date is a `datetime-local` field prefilled
+	// from the UTC ISO dueDate (always visible, editable in place).
+	it("test_row_prefills_datetime_local_from_utc_iso", () => {
+		const todo = makeTodo({ dueDate: "2026-12-20T15:00:00.000Z" });
+		const { getByLabelText } = render(TodoRow, { props: { todo } });
+		const date = getByLabelText("Due date and time") as HTMLInputElement;
+		expect(date.type).toBe("datetime-local");
+		expect(date.value).toBe(toLocalInputValue(todo.dueDate));
 		expect(date.disabled).toBe(false);
 		expect(date.className).toContain("rdate");
 	});
@@ -138,6 +140,8 @@ describe("TodoRow", () => {
 		const hoverRule = css.match(/\.rdate:hover\s*{[^}]*}/);
 		expect(hoverRule).toBeTruthy();
 		expect(hoverRule?.[0]).toContain("var(--color-border-hover)");
+		// Task 7: the datetime field widened 128px → 190px (mobile `auto` stays).
+		expect(css).toMatch(/\.rdate\s*{[^}]*width:\s*190px/);
 	});
 
 	it("groups priority and due date in a sub-row wrapper (mockup mobile .sub)", () => {
@@ -282,16 +286,19 @@ describe("TodoRow", () => {
 			expect(onUpdate).toHaveBeenCalledWith(todo, { priority: Priority.High });
 		});
 
-		it("test_date_change_emits_update_and_null_when_cleared", async () => {
-			const todo = makeTodo({ dueDate: "2026-12-20" });
+		// Task 7 contract: datetime-local value → UTC ISO string; clear → null.
+		it("test_row_date_change_sends_utc_iso", async () => {
+			const todo = makeTodo({ dueDate: "2026-12-20T15:00:00.000Z" });
 			const onUpdate = vi.fn();
 			const { getByLabelText } = render(TodoRow, {
 				props: { todo, onUpdate },
 			});
-			const date = getByLabelText("Due date");
+			const date = getByLabelText("Due date and time");
 
-			await fireEvent.change(date, { target: { value: "2026-12-31" } });
-			expect(onUpdate).toHaveBeenCalledWith(todo, { dueDate: "2026-12-31" });
+			await fireEvent.change(date, { target: { value: "2026-12-20T09:00" } });
+			expect(onUpdate).toHaveBeenCalledWith(todo, {
+				dueDate: new Date("2026-12-20T09:00").toISOString(),
+			});
 
 			await fireEvent.change(date, { target: { value: "" } });
 			expect(onUpdate).toHaveBeenCalledWith(todo, { dueDate: null });
@@ -299,10 +306,10 @@ describe("TodoRow", () => {
 
 		it("test_controls_disabled_while_title_edit_open", async () => {
 			const { getByText, getByLabelText } = render(TodoRow, {
-				props: { todo: makeTodo({ dueDate: "2026-12-20" }) },
+				props: { todo: makeTodo({ dueDate: "2026-12-20T15:00:00.000Z" }) },
 			});
 			const select = getByLabelText("Todo priority") as HTMLSelectElement;
-			const date = getByLabelText("Due date") as HTMLInputElement;
+			const date = getByLabelText("Due date and time") as HTMLInputElement;
 			expect(select.disabled).toBe(false);
 			expect(date.disabled).toBe(false);
 
@@ -310,7 +317,7 @@ describe("TodoRow", () => {
 			expect(
 				(getByLabelText("Todo priority") as HTMLSelectElement).disabled
 			).toBe(true);
-			expect((getByLabelText("Due date") as HTMLInputElement).disabled).toBe(
+			expect((getByLabelText("Due date and time") as HTMLInputElement).disabled).toBe(
 				true
 			);
 		});
