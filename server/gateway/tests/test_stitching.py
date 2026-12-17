@@ -89,6 +89,58 @@ async def test_create_todo_forwards_defaults(schema, monkeypatch):
     assert payload["variables"]["priority"] == "LOW"
 
 
+async def test_update_todo_forwards_to_todos_subgraph(schema, monkeypatch):
+    updated = {
+        "id": TODO_ID,
+        "sectionId": SECTION_ID,
+        "title": "Ship the inline edit",
+        "priority": "HIGH",
+        "dueDate": "2026-12-31",
+        "completed": True,
+        "order": 1,
+    }
+    captured = _install_mock_transport(
+        monkeypatch,
+        lambda request: httpx.Response(200, json={"data": {"updateTodo": updated}}),
+    )
+
+    result = await schema.execute(
+        f'mutation {{ updateTodo(id: "{TODO_ID}", title: "Ship the inline edit", '
+        'priority: HIGH, dueDate: "2026-12-31") '
+        "{ id sectionId title priority dueDate completed order } }"
+    )
+
+    assert not result.errors, result.errors
+    assert result.data["updateTodo"] == updated
+
+    assert len(captured) == 1
+    payload = _forwarded_payload(captured[0])
+    assert "updateTodo" in payload["query"]
+    assert payload["variables"] == {
+        "id": TODO_ID,
+        "title": "Ship the inline edit",
+        "priority": "HIGH",
+        "dueDate": "2026-12-31",
+    }
+
+    # Review Focus #2: clearing the date round-trips as null, no timezone shift.
+    cleared = {**updated, "dueDate": None}
+    captured = _install_mock_transport(
+        monkeypatch,
+        lambda request: httpx.Response(200, json={"data": {"updateTodo": cleared}}),
+    )
+
+    result = await schema.execute(
+        f'mutation {{ updateTodo(id: "{TODO_ID}", title: "Ship it", priority: MEDIUM) '
+        "{ id dueDate } }"
+    )
+
+    assert not result.errors, result.errors
+    payload = _forwarded_payload(captured[0])
+    assert payload["variables"]["dueDate"] is None
+    assert result.data["updateTodo"]["dueDate"] is None
+
+
 async def test_subgraph_down_returns_clean_error(schema, monkeypatch):
     def down(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused", request=request)

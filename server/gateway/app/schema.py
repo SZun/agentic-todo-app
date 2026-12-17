@@ -63,6 +63,12 @@ CREATE_TODO_MUTATION = (
     "{ createTodo(sectionId: $sectionId, title: $title, "
     f"priority: $priority, dueDate: $dueDate) {{ {TODO_FIELDS} }} }}"
 )
+UPDATE_TODO_MUTATION = (
+    "mutation UpdateTodo($id: UUID!, $title: String!, "
+    "$priority: Priority!, $dueDate: Date) "
+    "{ updateTodo(id: $id, title: $title, "
+    f"priority: $priority, dueDate: $dueDate) {{ {TODO_FIELDS} }} }}"
+)
 TOGGLE_TODO_MUTATION = (
     f"mutation ToggleTodoCompleted($id: UUID!) "
     f"{{ toggleTodoCompleted(id: $id) {{ {TODO_FIELDS} }} }}"
@@ -171,6 +177,26 @@ class Mutation:
             "createTodo",
             {
                 "sectionId": str(section_id),
+                "title": title,
+                "priority": priority.name,
+                "dueDate": due_date.isoformat() if due_date is not None else None,
+            },
+        )
+        return _to_todo(row)
+
+    @strawberry.mutation
+    async def update_todo(
+        id: uuid.UUID,
+        title: str,
+        priority: Priority,
+        due_date: date | None = None,
+    ) -> Todo:
+        row = await _forward(
+            settings.TODOS_SUBGRAPH_URL,
+            UPDATE_TODO_MUTATION,
+            "updateTodo",
+            {
+                "id": str(id),
                 "title": title,
                 "priority": priority.name,
                 "dueDate": due_date.isoformat() if due_date is not None else None,
