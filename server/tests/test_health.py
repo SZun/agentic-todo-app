@@ -1,0 +1,12 @@
+"""HTTP health endpoint on the consolidated app (Vercel smoke check)."""
+
+from _todo_app.main import app
+from fastapi.testclient import TestClient
+
+client = TestClient(app)
+
+
+def test_health_returns_ok():
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}

@@ -1,0 +1,1 @@
+"""Consolidated todo app server (sections, todos, auth in one FastAPI app)."""
