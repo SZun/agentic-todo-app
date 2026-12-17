@@ -111,12 +111,24 @@
 		width: 14px;
 		padding: 0;
 		border: none;
-		background: none;
+		background-color: transparent;
+		border-radius: 4px; /* matches the trash/focus-visible radius */
 		color: var(--color-chevron);
 		font-size: 12px;
 		line-height: 1;
 		text-align: center;
 		cursor: pointer;
+		transition: background-color 120ms ease;
+	}
+
+	/* The header band is already washed, so the chevron needs the stronger
+	   tone (--color-wash-strong) to stay a noticeable affordance. */
+	.sec-chev:hover {
+		background-color: var(--color-wash-strong);
+	}
+
+	.sec-chev:active {
+		filter: brightness(0.95);
 	}
 
 	.sec-title {
@@ -135,15 +147,24 @@
 		border-radius: 4px; /* matches the focus-visible radius */
 		color: var(--color-danger);
 		cursor: pointer;
-		transition: background-color 120ms ease;
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
 	}
 
-	/* Subtle destructive affordance: a danger wash, not a call to action. */
+	/* Noticeable destructive affordance: strengthened danger wash + icon
+	   deepening (user feedback: the pass-1 10% wash was too subtle). */
 	.trash:hover {
 		background-color: var(--color-danger-wash);
+		color: var(--color-danger-hover);
+	}
+
+	.trash:active {
+		filter: brightness(0.95);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
+		.sec-chev,
 		.trash {
 			transition: none;
 		}

@@ -197,6 +197,7 @@
 		color: var(--color-text);
 		text-align: center;
 		font-family: inherit;
+		transition: border-color 120ms ease;
 	}
 
 	.inp::placeholder {
@@ -213,6 +214,7 @@
 		text-align: center;
 		flex-shrink: 0;
 		font-family: inherit;
+		transition: border-color 120ms ease;
 	}
 
 	/* User-requested shrink for the relocated mode dropdown: tighter padding
@@ -240,6 +242,15 @@
 		text-align: center;
 		flex-shrink: 0;
 		font-family: "Geist Mono", ui-monospace, monospace;
+		transition: border-color 120ms ease;
+	}
+
+	/* Form controls deepen their border on hover — no background wash. The
+	   pastel priority pill keeps its matching tinted border and is excluded. */
+	.dd:not(.dd-prio):hover,
+	.inp:hover,
+	.date:hover {
+		border-color: var(--color-border-hover);
 	}
 
 	.plus {
@@ -254,11 +265,30 @@
 		flex-shrink: 0;
 		box-shadow: var(--shadow-fab);
 		cursor: pointer;
+		transition: background-color 120ms ease;
+	}
+
+	/* Apex element: deepened accent on hover (disabled never washes). */
+	.plus:not(:disabled):hover {
+		background-color: var(--color-accent-hover);
+	}
+
+	.plus:not(:disabled):active {
+		filter: brightness(0.95);
 	}
 
 	.plus:disabled {
 		opacity: 0.5;
 		cursor: default;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.plus,
+		.inp,
+		.dd,
+		.date {
+			transition: none;
+		}
 	}
 
 	.inp:focus-visible,

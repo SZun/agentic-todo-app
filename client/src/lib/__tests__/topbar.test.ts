@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Priority, type SectionsQuery } from "../graphql/generated";
@@ -167,6 +169,33 @@ describe("TopBar (todo mode)", () => {
 		const add = getByRole("button", { name: "Add" });
 		expect(add.className).toContain("plus");
 		expect(add.querySelector("svg")).toBeTruthy();
+	});
+
+	// Pass 2 (jsdom can't compute :hover — structural source assertion, the
+	// pattern used across the hover tests; real rendering browser-verified):
+	// the Add FAB stays the apex element but deepens its accent on hover,
+	// and disabled must not wash.
+	it("Add button deepens the accent token on hover", () => {
+		const css = readFileSync(
+			resolve(process.cwd(), "src/lib/components/TopBar.svelte"),
+			"utf8"
+		);
+		expect(css).toContain(".plus:not(:disabled):hover");
+		expect(css).toContain("var(--color-accent-hover)");
+		expect(css).toContain("prefers-reduced-motion");
+	});
+
+	// Pass 2: composer form controls get the subtle border-hover deepening
+	// (existing --color-border-hover token); the pastel priority pill keeps
+	// its matching tinted border and is excluded from the border hover.
+	it("composer controls deepen their border on hover", () => {
+		const css = readFileSync(
+			resolve(process.cwd(), "src/lib/components/TopBar.svelte"),
+			"utf8"
+		);
+		expect(css).toContain("var(--color-border-hover)");
+		expect(css).toMatch(/\.dd:not\(\.dd-prio\):hover|\.dd:hover[^{]*{/);
+		expect(css).toContain(".date:hover");
 	});
 });
 

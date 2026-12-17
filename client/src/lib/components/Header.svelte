@@ -40,7 +40,7 @@
 		type="button"
 		aria-label="Toggle theme"
 		onclick={toggleTheme}
-		class="ml-auto flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input text-(--color-text) shadow-(--shadow-card) hover:bg-wash focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
+		class="ml-auto flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input text-(--color-text) shadow-(--shadow-card) hover:bg-wash active:bg-wash-press transition-colors duration-[120ms] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
 	>
 		{#if theme === "dark"}
 			<!-- Sun (shown in dark mode) -->

@@ -4,6 +4,8 @@
  * an injected store) driven through a stateful in-memory GraphQL backend,
  * mocked with a custom ApolloLink exactly like store.test.ts.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
 	ApolloClient,
 	ApolloLink,
@@ -413,5 +415,21 @@ describe("TodoBoard card structure (composer as its own card)", () => {
 
 		expect(container.querySelector(".app-card")).toBeNull();
 		expect(container.querySelector("form.topbar")).toBeTruthy();
+	});
+});
+
+describe("TodoBoard toast dismiss hover", () => {
+	// Pass 2 (structural source assertion — Tailwind utilities, jsdom can't
+	// compute :hover; real rendering browser-verified): the toast dismiss ✕
+	// gets the app-wide hover vocabulary (wash background + transition +
+	// reduced-motion guard) instead of bare gray text.
+	it("dismiss button carries the hover wash vocabulary", () => {
+		const src = readFileSync(
+			resolve(process.cwd(), "src/lib/components/TodoBoard.svelte"),
+			"utf8"
+		);
+		expect(src).toContain("hover:bg-wash");
+		expect(src).toContain("transition-colors");
+		expect(src).toContain("motion-reduce:transition-none");
 	});
 });

@@ -101,7 +101,9 @@ describe("TodoRow", () => {
 	// CSS must define a `.trash:hover` wash driven by the --color-danger-wash
 	// token, with a short transition disabled under prefers-reduced-motion.
 	// Real hover rendering is verified in the browser (task-trash-hover-report).
-	it("trash button carries a token-driven danger hover wash rule", () => {
+	// Pass 2 (user feedback: "much too subtle"): the hover rule must ALSO deepen
+	// the icon via --color-danger-hover — old expectation was wash-only.
+	it("trash button carries a token-driven danger hover wash and icon deepening", () => {
 		const css = readFileSync(
 			resolve(process.cwd(), "src/lib/components/TodoRow.svelte"),
 			"utf8"
@@ -109,8 +111,33 @@ describe("TodoRow", () => {
 		const hoverRule = css.match(/\.trash:hover\s*{[^}]*}/);
 		expect(hoverRule).toBeTruthy();
 		expect(hoverRule?.[0]).toContain("var(--color-danger-wash)");
+		expect(hoverRule?.[0]).toContain("var(--color-danger-hover)");
 		expect(css).toContain("transition");
 		expect(css).toContain("prefers-reduced-motion");
+	});
+
+	// Pass 2: the completion marker sits on the row's own hover wash, so its
+	// hover needs a stronger tone (--color-wash-strong) to stay noticeable.
+	it("completion marker carries a neutral hover wash rule", () => {
+		const css = readFileSync(
+			resolve(process.cwd(), "src/lib/components/TodoRow.svelte"),
+			"utf8"
+		);
+		const hoverRule = css.match(/\.state:hover\s*{[^}]*}/);
+		expect(hoverRule).toBeTruthy();
+		expect(hoverRule?.[0]).toContain("var(--color-wash-strong)");
+	});
+
+	// Pass 2: form controls get the subtle border-hover deepening (existing
+	// --color-border-hover token), not a background wash — they are fields.
+	it("date control carries a hover border deepening", () => {
+		const css = readFileSync(
+			resolve(process.cwd(), "src/lib/components/TodoRow.svelte"),
+			"utf8"
+		);
+		const hoverRule = css.match(/\.rdate:hover\s*{[^}]*}/);
+		expect(hoverRule).toBeTruthy();
+		expect(hoverRule?.[0]).toContain("var(--color-border-hover)");
 	});
 
 	it("groups priority and due date in a sub-row wrapper (mockup mobile .sub)", () => {

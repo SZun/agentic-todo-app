@@ -83,7 +83,9 @@ describe("SectionCard", () => {
 	// CSS must define a `.trash:hover` wash driven by the --color-danger-wash
 	// token, with a short transition disabled under prefers-reduced-motion.
 	// Real hover rendering is verified in the browser (task-trash-hover-report).
-	it("section trash button carries a token-driven danger hover wash rule", () => {
+	// Pass 2 (user feedback: "much too subtle"): the hover rule must ALSO deepen
+	// the icon via --color-danger-hover — old expectation was wash-only.
+	it("section trash button carries a token-driven danger hover wash and icon deepening", () => {
 		const css = readFileSync(
 			resolve(process.cwd(), "src/lib/components/SectionCard.svelte"),
 			"utf8"
@@ -91,8 +93,21 @@ describe("SectionCard", () => {
 		const hoverRule = css.match(/\.trash:hover\s*{[^}]*}/);
 		expect(hoverRule).toBeTruthy();
 		expect(hoverRule?.[0]).toContain("var(--color-danger-wash)");
+		expect(hoverRule?.[0]).toContain("var(--color-danger-hover)");
 		expect(css).toContain("transition");
 		expect(css).toContain("prefers-reduced-motion");
+	});
+
+	// Pass 2: the chevron sits on the header band's own wash, so its hover
+	// needs the stronger --color-wash-strong tone to stay noticeable.
+	it("collapse chevron carries a neutral hover wash rule", () => {
+		const css = readFileSync(
+			resolve(process.cwd(), "src/lib/components/SectionCard.svelte"),
+			"utf8"
+		);
+		const hoverRule = css.match(/\.sec-chev:hover\s*{[^}]*}/);
+		expect(hoverRule).toBeTruthy();
+		expect(hoverRule?.[0]).toContain("var(--color-wash-strong)");
 	});
 
 	it("forwards onDeleteSection when the section trash is clicked", async () => {

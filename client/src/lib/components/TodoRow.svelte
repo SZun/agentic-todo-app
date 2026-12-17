@@ -193,10 +193,22 @@
 		flex-shrink: 0;
 		padding: 0;
 		border: none;
-		background: none;
+		background-color: transparent;
+		border-radius: 4px; /* matches the trash/focus-visible radius */
 		font-size: 14px;
 		line-height: 1;
 		cursor: pointer;
+		transition: background-color 120ms ease;
+	}
+
+	/* The row already washes on hover, so the marker needs the stronger tone
+	   (--color-wash-strong) to stay a noticeable affordance. */
+	.state:hover {
+		background-color: var(--color-wash-strong);
+	}
+
+	.state:active {
+		filter: brightness(0.95);
 	}
 
 	.todo-t {
@@ -243,6 +255,12 @@
 		text-align: center;
 		flex-shrink: 0;
 		font-family: "Geist Mono", ui-monospace, monospace;
+		transition: border-color 120ms ease;
+	}
+
+	/* Form controls deepen their border on hover — no background wash. */
+	.rdate:hover {
+		border-color: var(--color-border-hover);
 	}
 
 	.trash {
@@ -254,18 +272,28 @@
 		border-radius: 4px; /* matches the focus-visible radius */
 		flex-shrink: 0;
 		cursor: pointer;
-		transition: background-color 120ms ease;
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
 		/* Desktop order: trash last (mockup). Mobile: right after the title. */
 		order: 1;
 	}
 
-	/* Subtle destructive affordance: a danger wash, not a call to action. */
+	/* Noticeable destructive affordance: strengthened danger wash + icon
+	   deepening (user feedback: the pass-1 10% wash was too subtle). */
 	.trash:hover {
 		background-color: var(--color-danger-wash);
+		color: var(--color-danger-hover);
+	}
+
+	.trash:active {
+		filter: brightness(0.95);
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.trash {
+		.state,
+		.trash,
+		.rdate {
 			transition: none;
 		}
 	}

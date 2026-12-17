@@ -122,7 +122,7 @@
 				type="button"
 				aria-label="Dismiss error"
 				onclick={() => (toastVisible = false)}
-				class="ml-3 text-(--color-meta)"
+				class="ml-3 rounded-md px-1.5 text-(--color-meta) hover:bg-wash active:bg-wash-press transition-colors duration-[120ms] motion-reduce:transition-none"
 			>
 				✕
 			</button>

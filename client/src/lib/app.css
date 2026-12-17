@@ -10,6 +10,7 @@
 	--color-bg: #fafafa; /* page background */
 	--color-surface: #ffffff; /* cards, header, toggle */
 	--color-wash: #f2f2f2; /* hover / section header bar */
+	--color-wash-strong: #e4e4e4; /* hover tone for icon buttons sitting ON a washed surface */
 	--color-wash-press: #ececec; /* press background */
 	--color-input: #ffffff; /* form controls (dark theme overrides below) */
 
@@ -27,6 +28,7 @@
 
 	/* Single accent hue */
 	--color-accent: #0070f3; /* plus button, links */
+	--color-accent-hover: #0062d1; /* plus-button hover deepen */
 	--color-accent-container: #eaf4fe; /* tonal primary-container */
 
 	/* Semantic badge washes (black text on these — same in both themes) */
@@ -35,7 +37,8 @@
 	--color-priority-medium: #fdf3d8; /* alias so bg-priority-medium resolves */
 	--color-priority-high: #fde8e8;
 	--color-danger: #e5484d; /* trash icon */
-	--color-danger-wash: #fcecec; /* danger hover wash (≈10% danger on white) */
+	--color-danger-hover: #c5353a; /* trash icon hover deepen */
+	--color-danger-wash: #fae0df; /* danger hover wash (≈18% danger on white) */
 
 	/* Shape — mockup v11 radii */
 	--radius-input: 8px; /* inputs, dropdowns, rows, section bar */
@@ -68,8 +71,12 @@
 	--color-border-card: #2e2e2e;
 	--color-text: #fafafa;
 	--color-wash: #1c1c1c;
+	--color-wash-strong: #2a2a2a;
 	/* Translucent so the wash reads on #111 cards / #171717 inputs. */
-	--color-danger-wash: rgb(229 72 77 / 0.2);
+	--color-danger-wash: rgb(229 72 77 / 0.32);
+	/* Brighter step: "deepen" on dark means more visible, not darker. */
+	--color-danger-hover: #ff6369;
+	--color-border-hover: #444444;
 	--color-muted: #888888;
 	--color-chevron: #999999;
 	--color-grip: #555555;
