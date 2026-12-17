@@ -5,7 +5,7 @@ import uuid
 
 
 def _reload_settings():
-    from _todo_app import settings
+    from app import settings
 
     return importlib.reload(settings)
 

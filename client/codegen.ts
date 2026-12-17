@@ -2,7 +2,7 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
 
 const config: CodegenConfig = {
-	schema: "../server/gateway/schema.graphql",
+	schema: "../server/schema.graphql",
 	documents: ["src/lib/graphql/operations.graphql"],
 	generates: {
 		"src/lib/graphql/generated.ts": {

@@ -1,7 +1,8 @@
 """HTTP health endpoint on the consolidated app (Vercel smoke check)."""
 
-from _todo_app.main import app
 from fastapi.testclient import TestClient
+
+from app.main import app
 
 client = TestClient(app)
 

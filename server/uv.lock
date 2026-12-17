@@ -6,14 +6,6 @@ resolution-markers = [
     "python_full_version < '3.15'",
 ]
 
-[manifest]
-members = [
-    "gateway",
-    "sections",
-    "todo-server",
-    "todos",
-]
-
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"
@@ -226,45 +218,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/de/dd/09a609d780b34e6d4350036f00422574139c3f242bba8436affae96d3f87/fastapi-0.168.1.tar.gz", hash = "sha256:d1fb01eb0cd91bb28f9363dd7b5f836e51d38df9d03361fe936d968354cb3d28", size = 567140, upload-time = "2026-12-14T18:08:47.448Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f9/3a/6a75da06cb28e7e59588d6b856e5456b08a7cebf0e6009a7283b52e8e04d/fastapi-0.168.1-py3-none-any.whl", hash = "sha256:8d1c9698383b146ec270dbe27d117371d899e0976f703e2b4c404eadc0308e3e", size = 164335, upload-time = "2026-12-14T18:08:46.096Z" },
-]
-
-[[package]]
-name = "gateway"
-version = "0.1.0"
-source = { editable = "gateway" }
-dependencies = [
-    { name = "asyncpg" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "strawberry-graphql", extra = ["fastapi"] },
-    { name = "uvicorn" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "asyncpg" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "sqlalchemy", extras = ["asyncio"] },
-    { name = "strawberry-graphql", extras = ["fastapi"] },
-    { name = "uvicorn" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
 ]
 
 [[package]]
@@ -813,43 +766,6 @@ wheels = [
 ]
 
 [[package]]
-name = "sections"
-version = "0.1.0"
-source = { editable = "sections" }
-dependencies = [
-    { name = "asyncpg" },
-    { name = "fastapi" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "strawberry-graphql", extra = ["fastapi"] },
-    { name = "uvicorn" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "asyncpg" },
-    { name = "fastapi" },
-    { name = "sqlalchemy", extras = ["asyncio"] },
-    { name = "strawberry-graphql", extras = ["fastapi"] },
-    { name = "uvicorn" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
-]
-
-[[package]]
 name = "sqlalchemy"
 version = "2.1.10"
 source = { registry = "https://pypi.org/simple" }
@@ -971,42 +887,6 @@ dependencies = [
     { name = "httpx" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "strawberry-graphql", extra = ["fastapi"] },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "asyncpg" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "sqlalchemy", extras = ["asyncio"] },
-    { name = "strawberry-graphql", extras = ["fastapi"] },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
-]
-
-[[package]]
-name = "todos"
-version = "0.1.0"
-source = { editable = "todos" }
-dependencies = [
-    { name = "asyncpg" },
-    { name = "fastapi" },
-    { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "strawberry-graphql", extra = ["fastapi"] },
     { name = "uvicorn" },
 ]
 
@@ -1022,6 +902,7 @@ dev = [
 requires-dist = [
     { name = "asyncpg" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "sqlalchemy", extras = ["asyncio"] },
     { name = "strawberry-graphql", extras = ["fastapi"] },
     { name = "uvicorn" },

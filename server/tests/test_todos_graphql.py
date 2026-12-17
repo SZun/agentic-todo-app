@@ -6,10 +6,10 @@ comes from the ``schema`` fixture and ``db`` prepares ``todo_app_test``.
 
 import uuid
 
-# ``_todo_app`` is loaded dynamically by conftest.py, so mypy cannot see it.
-from _todo_app.db import async_session  # type: ignore[import-not-found]
-from _todo_app.models import Todo as TodoModel  # type: ignore[import-not-found]
 from sqlalchemy import select
+
+from app.db import async_session
+from app.models import Todo as TodoModel
 
 
 def _mutation(query: str) -> str:

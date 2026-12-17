@@ -1,1 +1,0 @@
-"""Todos service application package."""

@@ -20,7 +20,7 @@ FIELDS = (
 
 
 def test_export_schema_writes_full_surface():
-    from _todo_app.export_schema import export_sdl
+    from app.export_schema import export_sdl
 
     path = export_sdl()
     sdl = path.read_text()

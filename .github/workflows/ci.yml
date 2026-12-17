@@ -52,30 +52,17 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - name: Sync uv workspace
+      - name: Install dependencies
         run: uv sync
         working-directory: server
-      - name: Create test databases
-        # The service container only creates the default database; run the
-        # repo's init SQL to create sections_db/todos_db/sections_test/todos_test
-        # with the credentials the apps' test settings expect (postgres:postgres).
-        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f server/compose/init-databases.sql
+      - name: Create test database
+        # The service container only creates the default database; the test
+        # conftest creates tables itself via Base.metadata.create_all.
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE todo_app_test"
         env:
           PGPASSWORD: postgres
-      - name: Gateway — lint, typecheck, test
-        working-directory: server/gateway
-        run: |
-          uv run ruff check .
-          uv run mypy .
-          uv run pytest
-      - name: Sections — lint, typecheck, test
-        working-directory: server/sections
-        run: |
-          uv run ruff check .
-          uv run mypy .
-          uv run pytest
-      - name: Todos — lint, typecheck, test
-        working-directory: server/todos
+      - name: Server — lint, typecheck, test
+        working-directory: server
         run: |
           uv run ruff check .
           uv run mypy .

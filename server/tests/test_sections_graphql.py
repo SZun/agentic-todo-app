@@ -6,7 +6,7 @@ behavior contract); only the schema import and database changed.
 
 import uuid
 
-from _todo_app.schema import SCHEMA
+from app.schema import SCHEMA
 
 
 def _mutation(query: str) -> str:

@@ -8,8 +8,8 @@ default is ``settings.DEV_USER_ID``.
 
 import uuid
 
-from _todo_app.context import set_user
-from _todo_app.schema import SCHEMA
+from app.context import set_user
+from app.schema import SCHEMA
 
 
 def _mutation(query: str) -> str:

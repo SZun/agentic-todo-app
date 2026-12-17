@@ -5,7 +5,7 @@ merged schema must reject a new section whose trimmed, case-insensitive title
 matches an existing one, with a clean validation error mentioning "exists".
 """
 
-from _todo_app.schema import SCHEMA
+from app.schema import SCHEMA
 
 
 def _mutation(query: str) -> str:
