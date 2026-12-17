@@ -343,4 +343,14 @@ describe("TodoRow", () => {
 			expect(Object.keys(onUpdate.mock.calls[0][1])).toEqual(["title"]);
 		});
 	});
+
+	it("renders the ⠿ drag grip as the first child of the row", () => {
+		const { container } = render(TodoRow, {
+			props: { todo: makeTodo() },
+		});
+		const row = container.querySelector(".row") as HTMLElement;
+		const grip = row.firstElementChild as HTMLElement;
+		expect(grip.className).toContain("dnd-handle");
+		expect(grip.textContent).toBe("⠿");
+	});
 });

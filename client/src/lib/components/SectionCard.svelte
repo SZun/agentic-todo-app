@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dragHandle, dragHandleZone, type DndEvent } from "svelte-dnd-action";
 	import {
 		Priority,
 		type SectionsQuery,
@@ -16,6 +17,8 @@
 		onToggleTodo,
 		onDeleteTodo,
 		onUpdateTodo,
+		onReorderTodos,
+		onDragSection,
 	}: {
 		section: Section;
 		todos: Todo[];
@@ -26,9 +29,33 @@
 			todo: Todo,
 			patch: { title?: string; priority?: Priority; dueDate?: string | null }
 		) => void;
+		/** New todo order once a drag settles; the parent owns persistence. */
+		onReorderTodos?: (todos: Todo[]) => void;
+		/** Fires when the header grip is pressed (pointer-drag lifecycle). */
+		onDragSection?: () => void;
 	} = $props();
 
 	let collapsed = $state(false);
+
+	// The zone needs its own reactive item list: svelte-dnd-action's consider
+	// events reorder it mid-drag and its finalize payload is built from what we
+	// feed back, while the `todos` prop stays the source of truth between drags.
+	let zoneTodos = $state<Todo[]>(todos);
+
+	// Re-sync from the prop whenever the store replaces the list (optimistic
+	// apply, refetch, or revert). During a drag the prop doesn't change, so
+	// consider-driven reorders survive until the mutation lands.
+	$effect(() => {
+		zoneTodos = todos;
+	});
+
+	function handleConsider(e: CustomEvent<DndEvent<Todo>>) {
+		zoneTodos = e.detail.items;
+	}
+
+	function handleFinalize(e: CustomEvent<DndEvent<Todo>>) {
+		onReorderTodos?.(e.detail.items);
+	}
 </script>
 
 <!-- Elevation pass (user-requested, deviation from mockup v11's flat .sec):
@@ -37,6 +64,14 @@
      todos stay quiet below. No count. -->
 <section class="sec">
 	<div class="sec-hd">
+		<!-- Drag grip: this card is an item of TodoBoard's section-stack zone;
+		     dragHandle wires grip-initiated drags (mouse/touch/keyboard). -->
+		<span
+			class="dnd-handle"
+			aria-hidden="true"
+			use:dragHandle
+			onpointerdown={() => onDragSection?.()}
+		>⠿</span>
 		<button
 			type="button"
 			class="sec-chev"
@@ -47,9 +82,9 @@
 			<span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
 		</button>
 		<h2 class="sec-title">{section.title}</h2>
-		<!-- Mockup shows a drag grip here; reorder is not yet a behavior, so the
-		     slot keeps the section-delete affordance, styled danger-red like the
-		     todo-row trash (user-requested; deviation from the muted mockup). -->
+		<!-- Section-delete affordance stays danger-red like the todo-row trash
+		     (user-requested; deviation from the muted mockup). Section reorder
+		     now lands via the header grip (task 8). -->
 		<button
 			type="button"
 			class="trash"
@@ -71,8 +106,16 @@
 		</button>
 	</div>
 	{#if !collapsed}
-		<ul class="todos">
-			{#each todos as todo (todo.id)}
+		<!-- Todo zone: type "sort" keeps todo drags out of the section-stack
+		     zone (type "section") and vice versa. consider feeds the mid-drag
+		     arrangement back in; finalize forwards the settled order up. -->
+		<ul
+			class="todos"
+			use:dragHandleZone={{ items: zoneTodos, type: "sort" }}
+			onconsider={handleConsider}
+			onfinalize={handleFinalize}
+		>
+			{#each zoneTodos as todo (todo.id)}
 				<TodoRow
 					{todo}
 					onToggle={() => onToggleTodo?.(todo)}
@@ -105,6 +148,18 @@
 		padding: 8px;
 		border-radius: 8px;
 		background-color: var(--color-wash);
+	}
+
+	/* Drag grip on the section header: same muted monochrome treatment as the
+	   todo-row grip (values pinned by the task-8 CSS test); dragHandle adds the
+	   grabbing cursor + keyboard states. */
+	.sec-hd .dnd-handle {
+		color: var(--color-muted);
+		font-size: 13px;
+		width: 14px;
+		text-align: center;
+		cursor: grab;
+		flex-shrink: 0;
 	}
 
 	.sec-chev {
@@ -171,7 +226,8 @@
 	}
 
 	.sec-chev:focus-visible,
-	.trash:focus-visible {
+	.trash:focus-visible,
+	.dnd-handle:focus-visible {
 		outline: 2px solid var(--color-text);
 		outline-offset: 2px;
 		border-radius: 4px;

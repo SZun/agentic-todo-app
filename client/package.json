@@ -39,6 +39,7 @@
 	"dependencies": {
 		"@apollo/client": "^4.3.11",
 		"@sveltejs/adapter-static": "^4.0.1",
-		"graphql": "^16.15.0"
+		"graphql": "^16.15.0",
+		"svelte-dnd-action": "0.9.82"
 	}
 }

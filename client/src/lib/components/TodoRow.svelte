@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dragHandle } from "svelte-dnd-action";
 	import { Priority, type TodosQuery } from "../graphql/generated";
 	import { toLocalInputValue, toUtcIso } from "../datetime";
 
@@ -69,10 +70,13 @@
 	}
 </script>
 
-<!-- Mockup v11 .row: state marker, title, trash, then priority+date. On desktop
-     .sub dissolves (display:contents) and the trash is ordered last; on mobile
-     the row wraps and .sub becomes a full-width indented sub-row. -->
+<!-- Mockup v11 .row: drag grip, state marker, title, trash, then priority+date.
+     On desktop .sub dissolves (display:contents) and the trash is ordered last;
+     on mobile the row wraps and .sub becomes a full-width indented sub-row. -->
 <li class="row">
+	<!-- Drag grip (mockup v11): svelte-dnd-action's dragHandle action wires
+	     pointer/touch/keyboard drag initiation here — rows drag only by grip. -->
+	<span class="dnd-handle" aria-hidden="true" use:dragHandle>⠿</span>
 	<button
 		type="button"
 		class="state"
@@ -183,6 +187,18 @@
 
 	.row:hover {
 		background-color: var(--color-wash);
+	}
+
+	/* Mockup v11 grip: muted monochrome affordance, no shrink in the flex row.
+	   dragHandle adds the grabbing cursor + tabindex states; this pins the idle
+	   look (values pinned by the task-8 CSS test). */
+	.dnd-handle {
+		color: var(--color-muted);
+		font-size: 13px;
+		width: 14px;
+		text-align: center;
+		cursor: grab;
+		flex-shrink: 0;
 	}
 
 	.state {
@@ -304,6 +320,7 @@
 		display: contents;
 	}
 
+	.dnd-handle:focus-visible,
 	.state:focus-visible,
 	.trash:focus-visible,
 	.todo-t:focus-visible,

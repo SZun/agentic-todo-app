@@ -1,0 +1,194 @@
+/**
+ * Drag & drop wiring (Board v2, task 8): the svelte-dnd-action zones in
+ * TodoBoard/SectionCard dispatch plain "finalize" CustomEvents on their zone
+ * containers (the library's documented event surface), so the tests dispatch
+ * the very same events the library dispatches and assert what reaches the
+ * store — including the full-board-sync contract for moveTodos (every todo
+ * exactly once, positions 1..n per section) and the exact-set contract for
+ * reorderSections.
+ *
+ * Cross-zone drags fire TWO finalize events — pointer order is target-then-
+ * origin, keyboard order is origin-then-target (library source). Both orders
+ * must produce ONE complete payload, which is why TodoBoard defers the flush
+ * by a microtask.
+ */
+import {
+	ApolloClient,
+	ApolloLink,
+	InMemoryCache,
+	Observable,
+} from "@apollo/client";
+import { cleanup, render } from "@testing-library/svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import TodoBoard from "../components/TodoBoard.svelte";
+import { Priority } from "../graphql/generated";
+import { createTodoStore, type TodoStore } from "../store.svelte";
+
+type Section = { id: string; title: string; order: number };
+type Todo = {
+	id: string;
+	sectionId: string;
+	title: string;
+	priority: Priority;
+	dueDate: string | null;
+	completed: boolean;
+	order: number;
+};
+
+const sections: Section[] = [
+	{ id: "sec-a", title: "Work", order: 1 },
+	{ id: "sec-b", title: "Errands", order: 2 },
+];
+
+const todos: Todo[] = [
+	{
+		id: "t1",
+		sectionId: "sec-a",
+		title: "Buy milk",
+		priority: Priority.Low,
+		dueDate: null,
+		completed: false,
+		order: 1,
+	},
+	{
+		id: "t2",
+		sectionId: "sec-a",
+		title: "Ship slice 1",
+		priority: Priority.High,
+		dueDate: null,
+		completed: false,
+		order: 2,
+	},
+	{
+		id: "t3",
+		sectionId: "sec-b",
+		title: "Walk the dog",
+		priority: Priority.Medium,
+		dueDate: null,
+		completed: false,
+		order: 1,
+	},
+];
+
+/**
+ * Renders TodoBoard against a fixed fixture, then replaces the store's
+ * optimistic mutators with spies so the exact payload is observable without
+ * a live backend.
+ */
+async function renderDndBoard() {
+	const link = new ApolloLink(
+		(operation) =>
+			new Observable((observer) => {
+				switch (operation.operationName) {
+					case "Sections":
+						observer.next({ data: { sections } });
+						break;
+					case "Todos":
+						observer.next({ data: { todos } });
+						break;
+					default:
+						throw new Error(
+							`unexpected operation: ${operation.operationName}`
+						);
+				}
+				observer.complete();
+			})
+	);
+	const client = new ApolloClient({ link, cache: new InMemoryCache() });
+	const store: TodoStore = createTodoStore(client);
+	await store.load();
+	const moveTodos = vi.fn(() => Promise.resolve());
+	const reorderSections = vi.fn(() => Promise.resolve());
+	store.moveTodos = moveTodos;
+	store.reorderSections = reorderSections;
+	const result = render(TodoBoard, { props: { store } });
+	return { ...result, moveTodos, reorderSections };
+}
+
+/** The zone containers, in DOM order: the section stack (app card) and the
+ * per-section todo lists (`ul.todos`), sec-a first. */
+function zones(container: HTMLElement) {
+	return {
+		sectionStack: container.querySelector(".app-card") as Element,
+		todoZones: Array.from(container.querySelectorAll(".todos")),
+	};
+}
+
+/** Dispatches the library's "finalize" CustomEvent exactly as
+ * svelte-dnd-action does (detail: { items, info }). */
+function dispatchFinalize(el: Element, items: unknown[], trigger: string) {
+	el.dispatchEvent(
+		new CustomEvent("finalize", {
+			detail: { items, info: { trigger, id: "", source: "pointer" } },
+		})
+	);
+}
+
+/** Drains the microtask queue so TodoBoard's deferred flush runs. */
+const drainMicrotasks = () =>
+	new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+afterEach(cleanup);
+
+describe("TodoBoard drag & drop wiring", () => {
+	it("todo zone finalize sends ONE full-board-sync moveTodos payload (within-section reorder)", async () => {
+		const { container, moveTodos } = await renderDndBoard();
+		const { todoZones } = zones(container);
+
+		// sec-a reordered: t2 moves before t1.
+		dispatchFinalize(todoZones[0], [todos[1], todos[0]], "droppedIntoZone");
+		await drainMicrotasks();
+
+		expect(moveTodos).toHaveBeenCalledTimes(1);
+		expect(moveTodos).toHaveBeenCalledWith([
+			{ id: "t2", sectionId: "sec-a", position: 1 },
+			{ id: "t1", sectionId: "sec-a", position: 2 },
+			{ id: "t3", sectionId: "sec-b", position: 1 },
+		]);
+	});
+
+	it("cross-zone drag in pointer order (target first, then origin) sends ONE complete payload", async () => {
+		const { container, moveTodos } = await renderDndBoard();
+		const { todoZones } = zones(container);
+
+		// t2 drops from sec-a into sec-b after t3 (pointer: target zone first).
+		dispatchFinalize(todoZones[1], [todos[2], todos[1]], "droppedIntoZone");
+		dispatchFinalize(todoZones[0], [todos[0]], "droppedIntoAnother");
+		await drainMicrotasks();
+
+		expect(moveTodos).toHaveBeenCalledTimes(1);
+		expect(moveTodos).toHaveBeenCalledWith([
+			{ id: "t1", sectionId: "sec-a", position: 1 },
+			{ id: "t3", sectionId: "sec-b", position: 1 },
+			{ id: "t2", sectionId: "sec-b", position: 2 },
+		]);
+	});
+
+	it("cross-zone drag in keyboard order (origin first, then target) still sends ONE complete payload", async () => {
+		const { container, moveTodos } = await renderDndBoard();
+		const { todoZones } = zones(container);
+
+		// Same move, but the library dispatches origin-then-target for keyboard.
+		dispatchFinalize(todoZones[0], [todos[0]], "droppedIntoAnother");
+		dispatchFinalize(todoZones[1], [todos[2], todos[1]], "droppedIntoZone");
+		await drainMicrotasks();
+
+		expect(moveTodos).toHaveBeenCalledTimes(1);
+		expect(moveTodos).toHaveBeenCalledWith([
+			{ id: "t1", sectionId: "sec-a", position: 1 },
+			{ id: "t3", sectionId: "sec-b", position: 1 },
+			{ id: "t2", sectionId: "sec-b", position: 2 },
+		]);
+	});
+
+	it("section stack finalize sends the exact full ordered id set to reorderSections", async () => {
+		const { container, reorderSections } = await renderDndBoard();
+		const { sectionStack } = zones(container);
+
+		dispatchFinalize(sectionStack, [sections[1], sections[0]], "droppedIntoZone");
+		await drainMicrotasks();
+
+		expect(reorderSections).toHaveBeenCalledTimes(1);
+		expect(reorderSections).toHaveBeenCalledWith(["sec-b", "sec-a"]);
+	});
+});

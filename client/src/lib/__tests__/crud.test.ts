@@ -12,7 +12,7 @@ import {
 	InMemoryCache,
 	Observable,
 } from "@apollo/client";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import TodoBoard from "../components/TodoBoard.svelte";
 import { Priority, type TodosQuery } from "../graphql/generated";
@@ -242,13 +242,15 @@ describe("slice-1 core CRUD", () => {
 
 	it("test_failed_delete_keeps_the_row_until_refetch", async () => {
 		const backend = createBackend({ failDelete: true });
-		const { getAllByLabelText, getByRole, queryByText } =
+		const { getAllByLabelText, container, queryByText } =
 			await renderBoard(backend);
 
 		await fireEvent.click(getAllByLabelText("Delete todo")[0]);
 
-		// Error toast visible with the server message…
-		const toast = await waitFor(() => getByRole("alert"));
+		// Error toast visible with the server message… scoped to the board:
+		// svelte-dnd-action injects its own global role="alert" aria live
+		// region into document.body (outside the component tree).
+		const toast = await waitFor(() => within(container).getByRole("alert"));
 		expect(toast.textContent).toContain("todo not found");
 		// …and the row stays on the board.
 		expect(queryByText("Buy milk")).toBeTruthy();
@@ -288,7 +290,7 @@ describe("slice-1 core CRUD", () => {
 
 	it("test_failed_update_keeps_the_row_until_refetch", async () => {
 		const backend = createBackend({ failUpdate: true });
-		const { getByLabelText, getByRole, getByText } = await renderBoard(backend);
+		const { getByLabelText, container, getByText } = await renderBoard(backend);
 
 		await fireEvent.doubleClick(getByText("Buy milk"));
 		await fireEvent.input(getByLabelText("Todo title"), {
@@ -296,8 +298,9 @@ describe("slice-1 core CRUD", () => {
 		});
 		await fireEvent.blur(getByLabelText("Todo title"));
 
-		// Error toast visible with the server message…
-		const toast = await waitFor(() => getByRole("alert"));
+		// Error toast visible with the server message… scoped to the board
+		// (the dnd library's global aria live region is outside the tree).
+		const toast = await waitFor(() => within(container).getByRole("alert"));
 		expect(toast.textContent).toContain("todo not found");
 		// …and the row stays on the board, untouched.
 		expect(getByText("Buy milk")).toBeTruthy();
@@ -340,7 +343,7 @@ describe("slice-1 core CRUD", () => {
 
 	it("test_failed_duplicate_section_create_shows_toast_and_keeps_sections", async () => {
 		const backend = createBackend({ failCreateSection: true });
-		const { getByLabelText, getByPlaceholderText, getByRole, getByText } =
+		const { getByLabelText, getByPlaceholderText, getByRole, getByText, container } =
 			await renderBoard(backend);
 
 		await fireEvent.change(getByLabelText("Mode"), {
@@ -351,8 +354,9 @@ describe("slice-1 core CRUD", () => {
 		});
 		await fireEvent.click(getByRole("button", { name: "Add" }));
 
-		// Error toast visible with the server's duplicate message…
-		const toast = await waitFor(() => getByRole("alert"));
+		// Error toast visible with the server's duplicate message… scoped to
+		// the board (the dnd library's global aria live region is outside it).
+		const toast = await waitFor(() => within(container).getByRole("alert"));
 		expect(toast.textContent).toContain("already exists");
 		// …and the existing sections are intact (nothing new was added).
 		expect(getByText("Work")).toBeTruthy();
