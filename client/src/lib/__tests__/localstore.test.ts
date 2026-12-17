@@ -127,9 +127,9 @@ describe("createLocalStore", () => {
 		await store.createTodo(sectionId, "T");
 		const id = store.todosBySection[sectionId][0].id;
 		await store.deleteTodo(id);
-		// Mirrors the graph store: a section with no todos has no key in the
-		// grouped record (undefined), not an empty array.
-		expect(store.todosBySection[sectionId] ?? []).toEqual([]);
+		// Mirrors the graph store: a section with no todos has no key at all
+		// in the grouped record (undefined), not an empty array.
+		expect(store.todosBySection[sectionId]).toBeUndefined();
 		await expect(store.deleteTodo("no-such-id")).resolves.toBeUndefined();
 	});
 
@@ -177,5 +177,58 @@ describe("createLocalStore", () => {
 		storage.failWrites = true;
 		await expect(store.createSection("Doomed")).rejects.toThrow();
 		expect(store.error).toBeTruthy();
+	});
+
+	it("persist failure leaves in-memory state untouched and a later success does not resurrect the failed write", async () => {
+		const store = createLocalStore(storage);
+		await store.load();
+		storage.failWrites = true;
+		await expect(store.createSection("Doomed")).rejects.toThrow();
+		// Graph-store contract: a failed mutation never leaves state ahead
+		// of storage.
+		expect(store.sections).toEqual([]);
+		expect(store.todosBySection).toEqual({});
+
+		storage.failWrites = false;
+		await store.createSection("Real");
+
+		// A fresh instance sees only what was actually persisted — the
+		// failed "Doomed" section must never reappear.
+		const storeB = createLocalStore(storage);
+		await storeB.load();
+		expect(storeB.sections.map((s) => s.title)).toEqual(["Real"]);
+	});
+
+	it("a successful mutation clears a previous error", async () => {
+		const store = createLocalStore(storage);
+		await store.load();
+		storage.failWrites = true;
+		await expect(store.createSection("Doomed")).rejects.toThrow();
+		expect(store.error).toBeTruthy();
+		storage.failWrites = false;
+		await store.createSection("Real");
+		expect(store.error).toBeNull();
+	});
+
+	it("unknown-id throws also set store.error so the toast path fires", async () => {
+		const store = createLocalStore(storage);
+		await store.load();
+		await expect(
+			store.updateTodo("no-such-id", "T", Priority.Low, null)
+		).rejects.toThrow();
+		expect(store.error).toBeTruthy();
+		await expect(store.toggleTodoCompleted("no-such-id")).rejects.toThrow();
+		expect(store.error).toBeTruthy();
+	});
+
+	it("payload with malformed items loads as empty state", async () => {
+		storage.setItem(
+			"todo-app:v1",
+			JSON.stringify({ sections: [1, 2], todos: [{ id: 5 }] })
+		);
+		const store = createLocalStore(storage);
+		await expect(store.load()).resolves.toBeUndefined();
+		expect(store.sections).toEqual([]);
+		expect(store.todosBySection).toEqual({});
 	});
 });

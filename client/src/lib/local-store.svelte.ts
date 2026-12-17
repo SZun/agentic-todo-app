@@ -9,9 +9,12 @@
  * full replace preserving completed/order; `toggleTodoCompleted` flips.
  *
  * Persistence: JSON snapshot `{ sections, todos }` under key `todo-app:v1`.
- * Corrupt or missing payloads load as empty state without throwing. Storage
- * write failures surface through `error` and a rejected promise so callers'
- * existing toast path fires.
+ * Writes are commit-style: the next snapshot is persisted first and the
+ * in-memory state is only updated on success, so a failed write (e.g. quota
+ * exceeded) never leaves the UI ahead of storage — matching the graph
+ * store's error contract. Corrupt or missing payloads load as empty state
+ * without throwing; write failures surface through `error` and a rejected
+ * promise so callers' existing toast path fires.
  *
  * Divergence from the server: `deleteSection` also removes the section's
  * todos. The server leaves orphan todo rows (no FK across databases) that
@@ -31,6 +34,37 @@ interface Snapshot {
 
 const EMPTY_SNAPSHOT: Snapshot = { sections: [], todos: [] };
 
+const PRIORITY_VALUES: ReadonlySet<string> = new Set(Object.values(Priority));
+
+function isString(v: unknown): v is string {
+	return typeof v === "string";
+}
+
+function isNumber(v: unknown): v is number {
+	return typeof v === "number" && Number.isFinite(v);
+}
+
+function isValidSection(v: unknown): v is Section {
+	if (typeof v !== "object" || v === null) return false;
+	const s = v as Record<string, unknown>;
+	return isString(s.id) && isString(s.title) && isNumber(s.order);
+}
+
+function isValidTodo(v: unknown): v is Todo {
+	if (typeof v !== "object" || v === null) return false;
+	const t = v as Record<string, unknown>;
+	return (
+		isString(t.id) &&
+		isString(t.sectionId) &&
+		isString(t.title) &&
+		isNumber(t.order) &&
+		typeof t.completed === "boolean" &&
+		(isString(t.dueDate) || t.dueDate === null) &&
+		isString(t.priority) &&
+		PRIORITY_VALUES.has(t.priority)
+	);
+}
+
 export function createLocalStore(storage?: Storage): TodoStore {
 	let sections = $state<Section[]>([]);
 	let todos = $state<Todo[]>([]);
@@ -49,7 +83,12 @@ export function createLocalStore(storage?: Storage): TodoStore {
 			const raw = resolveStorage().getItem(STORAGE_KEY);
 			if (!raw) return EMPTY_SNAPSHOT;
 			const parsed = JSON.parse(raw) as Partial<Snapshot>;
-			if (!Array.isArray(parsed.sections) || !Array.isArray(parsed.todos)) {
+			if (
+				!Array.isArray(parsed.sections) ||
+				!Array.isArray(parsed.todos) ||
+				!parsed.sections.every(isValidSection) ||
+				!parsed.todos.every(isValidTodo)
+			) {
 				return EMPTY_SNAPSHOT;
 			}
 			return { sections: parsed.sections, todos: parsed.todos };
@@ -58,16 +97,31 @@ export function createLocalStore(storage?: Storage): TodoStore {
 		}
 	}
 
-	function persist(): void {
+	/**
+	 * Commit-style write: persist the prospective snapshot first; only on
+	 * success commit it to in-memory state and clear any previous error.
+	 * On failure the state is untouched, `error` is set, and the promise
+	 * rejects — so a failed mutation never leaves the UI ahead of storage.
+	 */
+	function commit(nextSections: Section[], nextTodos: Todo[]): void {
 		try {
 			resolveStorage().setItem(
 				STORAGE_KEY,
-				JSON.stringify({ sections, todos })
+				JSON.stringify({ sections: nextSections, todos: nextTodos })
 			);
 		} catch (err) {
 			error = err instanceof Error ? err.message : String(err);
 			throw err;
 		}
+		sections = nextSections;
+		todos = nextTodos;
+		error = null;
+	}
+
+	/** Record an error then throw, so the callers' toast path fires. */
+	function fail(message: string): never {
+		error = message;
+		throw new Error(message);
 	}
 
 	function maxOrder(items: Array<{ order: number }>): number {
@@ -106,20 +160,23 @@ export function createLocalStore(storage?: Storage): TodoStore {
 		load: refreshState,
 		refresh: refreshState,
 		async createSection(title: string, order?: number) {
-			sections = [
-				...sections,
-				{
-					id: crypto.randomUUID(),
-					title,
-					order: order ?? maxOrder(sections) + 1,
-				},
-			];
-			persist();
+			commit(
+				[
+					...sections,
+					{
+						id: crypto.randomUUID(),
+						title,
+						order: order ?? maxOrder(sections) + 1,
+					},
+				],
+				todos
+			);
 		},
 		async deleteSection(id: string) {
-			sections = sections.filter((s) => s.id !== id);
-			todos = todos.filter((t) => t.sectionId !== id);
-			persist();
+			commit(
+				sections.filter((s) => s.id !== id),
+				todos.filter((t) => t.sectionId !== id)
+			);
 		},
 		async createTodo(
 			sectionId: string,
@@ -128,7 +185,7 @@ export function createLocalStore(storage?: Storage): TodoStore {
 			dueDate?: string | null
 		) {
 			const inSection = todos.filter((t) => t.sectionId === sectionId);
-			todos = [
+			commit(sections, [
 				...todos,
 				{
 					id: crypto.randomUUID(),
@@ -139,16 +196,15 @@ export function createLocalStore(storage?: Storage): TodoStore {
 					completed: false,
 					order: maxOrder(inSection) + 1,
 				},
-			];
-			persist();
+			]);
 		},
 		async toggleTodoCompleted(id: string) {
 			const found = todos.find((t) => t.id === id);
-			if (!found) throw new Error(`Todo ${id} not found`);
-			todos = todos.map((t) =>
-				t.id === id ? { ...t, completed: !t.completed } : t
+			if (!found) fail(`Todo ${id} not found`);
+			commit(
+				sections,
+				todos.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
 			);
-			persist();
 		},
 		async updateTodo(
 			id: string,
@@ -157,16 +213,18 @@ export function createLocalStore(storage?: Storage): TodoStore {
 			dueDate: string | null
 		) {
 			const found = todos.find((t) => t.id === id);
-			if (!found) throw new Error(`Todo ${id} not found`);
+			if (!found) fail(`Todo ${id} not found`);
 			// Full replace: completed and order are preserved.
-			todos = todos.map((t) =>
-				t.id === id ? { ...t, title, priority, dueDate } : t
+			commit(
+				sections,
+				todos.map((t) => (t.id === id ? { ...t, title, priority, dueDate } : t))
 			);
-			persist();
 		},
 		async deleteTodo(id: string) {
-			todos = todos.filter((t) => t.id !== id);
-			persist();
+			commit(
+				sections,
+				todos.filter((t) => t.id !== id)
+			);
 		},
 	};
 }
