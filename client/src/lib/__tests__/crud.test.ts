@@ -268,19 +268,19 @@ describe("slice-1 core CRUD", () => {
 		});
 	});
 
-	it("test_priority_picker_shows_black_word_on_colored_pill", async () => {
+	it("test_priority_picker_shows_colored_background_per_choice", async () => {
 		const backend = createBackend();
-		// No todos: the only pill on the board is the picker's pill.
+		// No todos: the only priority control on the board is the picker.
 		backend.todos.length = 0;
-		const { getByLabelText, getByText } = await renderBoard(backend);
+		const { getByLabelText } = await renderBoard(backend);
 
-		const lowPill = getByText("Low", { selector: "span" });
-		expect(lowPill.className).toContain("bg-priority-low");
+		const lowPicker = getByLabelText("Priority") as HTMLSelectElement;
+		expect(lowPicker.className).toContain("bg-priority-low");
 
 		await fireEvent.change(getByLabelText("Priority"), {
 			target: { value: Priority.High },
 		});
-		const highPill = getByText("High", { selector: "span" });
-		expect(highPill.className).toContain("bg-priority-high");
+		const highPicker = getByLabelText("Priority") as HTMLSelectElement;
+		expect(highPicker.className).toContain("bg-priority-high");
 	});
 });

@@ -60,7 +60,8 @@
 	}
 </script>
 
-<div class="flex flex-col gap-4 p-4">
+<!-- App-card interior (mockup v11 .app): spacing comes from TopBar/section margins. -->
+<div class="flex flex-col">
 	<TopBar
 		sections={store.sections}
 		{mode}

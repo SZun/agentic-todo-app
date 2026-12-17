@@ -117,23 +117,53 @@ describe("TopBar (todo mode)", () => {
 		).toBe(false);
 	});
 
-	it("shows the priority pill as the black word Low on the colored class", () => {
-		const { getByText } = render(TopBar, {
+	it("tints the priority dropdown itself with the Low wash (mockup dd-prio)", () => {
+		const { getByLabelText } = render(TopBar, {
 			props: { sections, mode: "todo" },
 		});
-		const pill = getByText("Low", { selector: "span" });
-		expect(pill.className).toContain("bg-priority-low");
+		const select = getByLabelText("Priority") as HTMLSelectElement;
+		expect(select.className).toContain("dd-prio");
+		expect(select.className).toContain("bg-priority-low");
+		// No separate pill span: the mockup shows a single tinted select.
+		expect(select.closest("span")).toBeNull();
 	});
 
-	it("updates the priority pill when the priority dropdown changes", async () => {
-		const { getByLabelText, getByText } = render(TopBar, {
+	it("updates the priority dropdown tint when the dropdown changes", async () => {
+		const { getByLabelText } = render(TopBar, {
 			props: { sections, mode: "todo" },
 		});
 		await fireEvent.change(getByLabelText("Priority"), {
 			target: { value: Priority.Medium },
 		});
-		const pill = getByText("Medium", { selector: "span" });
-		expect(pill.className).toContain("bg-priority-medium");
+		const select = getByLabelText("Priority") as HTMLSelectElement;
+		expect(select.className).toContain("bg-priority-medium");
+	});
+
+	it("groups title+mode in row1 and section/priority/date/plus in row2 (mockup mobile structure)", () => {
+		const { container, getByLabelText } = render(TopBar, {
+			props: { sections, mode: "todo" },
+		});
+		const row1 = container.querySelector(".row1");
+		const row2 = container.querySelector(".row2");
+		expect(row1).toBeTruthy();
+		expect(row2).toBeTruthy();
+		// row1: title input first, mode select after (mockup desktop order too)
+		expect(row1?.querySelector("input")).toBeTruthy();
+		expect(row1?.contains(getByLabelText("Mode"))).toBe(true);
+		// row2: section list, priority, date, add — all after row1 in DOM
+		expect(row2?.contains(getByLabelText("Section"))).toBe(true);
+		expect(row2?.contains(getByLabelText("Priority"))).toBe(true);
+		expect(row2?.querySelector('input[type="date"]')).toBeTruthy();
+		expect(row2?.contains(getByLabelText("Add"))).toBe(true);
+	});
+
+	it("renders the add button as the round plus icon button", () => {
+		const { getByRole } = render(TopBar, {
+			props: { sections, mode: "todo" },
+		});
+		const add = getByRole("button", { name: "Add" });
+		expect(add.className).toContain("plus");
+		expect(add.querySelector("svg")).toBeTruthy();
 	});
 });
 

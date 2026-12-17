@@ -19,22 +19,23 @@ const makeTodo = (overrides: Partial<Todo> = {}): Todo => ({
 afterEach(cleanup);
 
 describe("TodoRow", () => {
-	it("renders a 20px-wide marker showing ✅ when completed", () => {
-		const { getByLabelText } = render(TodoRow, {
-			props: { todo: makeTodo({ completed: true }) },
-		});
-		const marker = getByLabelText("Toggle completion");
-		expect(marker.textContent).toContain("✅");
-		expect(marker.className).toContain("w-5");
-	});
-
-	it("keeps an empty marker slot when not completed", () => {
+	it("renders a 20px marker slot with a circle-outline SVG when not completed", () => {
 		const { getByLabelText } = render(TodoRow, {
 			props: { todo: makeTodo() },
 		});
 		const marker = getByLabelText("Toggle completion");
 		expect(marker.textContent?.trim()).toBe("");
-		expect(marker.className).toContain("w-5");
+		expect(marker.querySelector("svg")).toBeTruthy();
+		expect(marker.className).toContain("state");
+	});
+
+	it("renders the ✅ emoji in the marker slot when completed", () => {
+		const { getByLabelText } = render(TodoRow, {
+			props: { todo: makeTodo({ completed: true }) },
+		});
+		const marker = getByLabelText("Toggle completion");
+		expect(marker.textContent).toContain("✅");
+		expect(marker.querySelector("svg")).toBeNull();
 	});
 
 	it("applies line-through to the title when completed", () => {
@@ -63,13 +64,33 @@ describe("TodoRow", () => {
 		expect(pill.className).toContain(cls);
 	});
 
-	it("displays the due date read-only", () => {
+	it("displays the due date read-only in the mockup rdate control", () => {
 		const { getByLabelText } = render(TodoRow, {
 			props: { todo: makeTodo({ dueDate: "2026-12-20" }) },
 		});
 		const date = getByLabelText("Due date") as HTMLInputElement;
 		expect(date.value).toBe("2026-12-20");
 		expect(date.disabled).toBe(true);
+		expect(date.className).toContain("rdate");
+	});
+
+	it("renders the trash as a red SVG icon button (mockup .trash)", () => {
+		const { getByLabelText } = render(TodoRow, {
+			props: { todo: makeTodo() },
+		});
+		const trash = getByLabelText("Delete todo");
+		expect(trash.className).toContain("trash");
+		expect(trash.querySelector("svg")).toBeTruthy();
+	});
+
+	it("groups priority and due date in a sub-row wrapper (mockup mobile .sub)", () => {
+		const { container } = render(TodoRow, {
+			props: { todo: makeTodo({ dueDate: "2026-12-20" }) },
+		});
+		const sub = container.querySelector(".sub");
+		expect(sub).toBeTruthy();
+		expect(sub?.querySelector(".prio")).toBeTruthy();
+		expect(sub?.querySelector(".rdate")).toBeTruthy();
 	});
 
 	it("emits onToggle with no args when the marker is clicked", async () => {

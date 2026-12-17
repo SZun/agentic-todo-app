@@ -22,30 +22,44 @@
 	let collapsed = $state(false);
 </script>
 
-<section class="rounded-card border border-border bg-surface">
-	<header class="flex items-center gap-2 px-3 py-2">
+<!-- Mockup v11 .sec: flat section — tinted header bar (chevron + title + right
+     affordance), todos indented below. No outer card border, no count. -->
+<section class="sec">
+	<div class="sec-hd">
 		<button
 			type="button"
-			class="w-5 shrink-0 text-center"
+			class="sec-chev"
 			aria-label={collapsed ? "Expand section" : "Collapse section"}
 			aria-expanded={!collapsed}
 			onclick={() => (collapsed = !collapsed)}
 		>
-			<span aria-hidden="true">{collapsed ? "▶" : "▼"}</span>
+			<span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
 		</button>
-		<h2 class="font-semibold">{section.title}</h2>
-		<span class="text-xs text-meta">{todos.length}</span>
+		<h2 class="sec-title">{section.title}</h2>
+		<!-- Mockup shows a drag grip here; reorder is not yet a behavior, so the
+		     slot keeps the section-delete affordance, styled as a muted icon. -->
 		<button
 			type="button"
-			class="ml-auto text-danger"
+			class="grip"
 			aria-label="Delete section"
 			onclick={() => onDeleteSection?.()}
 		>
-			🗑️
+			<svg
+				width="14"
+				height="14"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				aria-hidden="true"
+			>
+				<path d="M3 6h18M8 6V4h8v2m1 0v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6" />
+			</svg>
 		</button>
-	</header>
+	</div>
 	{#if !collapsed}
-		<ul class="border-t border-border">
+		<ul class="todos">
 			{#each todos as todo (todo.id)}
 				<TodoRow
 					{todo}
@@ -56,3 +70,56 @@
 		</ul>
 	{/if}
 </section>
+
+<style>
+	.sec {
+		margin-bottom: 8px;
+	}
+
+	.sec-hd {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 9px 8px;
+		border-radius: 8px;
+		background-color: var(--color-wash);
+	}
+
+	.sec-chev {
+		width: 14px;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--color-chevron);
+		font-size: 12px;
+		line-height: 1;
+		text-align: center;
+		cursor: pointer;
+	}
+
+	.sec-title {
+		font-size: 15px;
+		font-weight: 600;
+	}
+
+	.grip {
+		margin-left: auto;
+		display: inline-flex;
+		padding: 2px;
+		border: none;
+		background: none;
+		color: var(--color-grip);
+		cursor: pointer;
+	}
+
+	.sec-chev:focus-visible,
+	.grip:focus-visible {
+		outline: 2px solid var(--color-text);
+		outline-offset: 2px;
+		border-radius: 4px;
+	}
+
+	.todos {
+		padding: 4px 0 8px 24px;
+	}
+</style>

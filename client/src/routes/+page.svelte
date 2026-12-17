@@ -11,8 +11,13 @@
 	});
 </script>
 
-<Header />
+<!-- Mockup v11 frame: #fafafa page (body), two centered max-700px cards. -->
+<div class="mx-auto flex w-full max-w-[748px] flex-col gap-3.5 p-6">
+	<Header />
 
-<main class="mx-auto w-full max-w-3xl">
-	<TodoBoard {store} />
-</main>
+	<div
+		class="rounded-card border border-(--color-border-card) bg-surface p-5 max-sm:p-3.5"
+	>
+		<TodoBoard {store} />
+	</div>
+</div>

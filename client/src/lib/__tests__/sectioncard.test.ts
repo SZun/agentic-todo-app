@@ -31,12 +31,18 @@ const todos = [
 afterEach(cleanup);
 
 describe("SectionCard", () => {
-	it("renders the section title and the todo count", () => {
-		const { getByText } = render(SectionCard, {
-			props: { section, todos },
-		});
+	it("renders the mockup section header: tinted bar with chevron, title and right-side affordance (no count)", () => {
+		const { container, getByText, getByLabelText, queryByText } = render(
+			SectionCard,
+			{ props: { section, todos } }
+		);
+		const header = container.querySelector(".sec-hd");
+		expect(header).toBeTruthy();
 		expect(getByText("Work")).toBeTruthy();
-		expect(getByText("2")).toBeTruthy();
+		expect(header?.contains(getByLabelText("Collapse section"))).toBe(true);
+		expect(header?.contains(getByLabelText("Delete section"))).toBe(true);
+		// Mockup v11 shows no todo count in the section header.
+		expect(queryByText("2")).toBeNull();
 	});
 
 	it("renders a TodoRow for each todo", () => {

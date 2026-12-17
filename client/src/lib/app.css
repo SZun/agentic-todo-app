@@ -1,57 +1,75 @@
-/* app.css — Tailwind v4 design tokens (see docs/research/2026-12-16-m3-monochrome-geist-mix.md §6) */
+/* app.css — Tailwind v4 design tokens; visual authority: docs/design/mockup-v11.html */
 @import "tailwindcss";
 
 @theme {
-	/* Fonts: Geist Sans + Geist Mono (Google Fonts or self-hosted) */
+	/* Fonts: Geist Sans + Geist Mono (loaded via Google Fonts in +layout.svelte) */
 	--font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
 	--font-mono: "Geist Mono", ui-monospace, monospace;
 
-	/* Monochrome palette (Geist gray scale) */
-	--color-bg: #fafafa;
-	--color-surface: #ffffff;
-	--color-wash: #f2f2f2; /* hover background (Geist bg-200 / M3 +8%) */
-	--color-wash-press: #ececec; /* press background (M3 +10/16%) */
-	--color-border: #eaeaea; /* default border (Geist gray-400) */
-	--color-border-hover: #d5d5d5; /* hover border (Geist gray-500) */
-	--color-meta: #666666; /* secondary text (Geist gray-900) */
-	--color-text: #171717; /* primary text (Geist gray-1000) */
+	/* Surfaces (mockup v11) */
+	--color-bg: #fafafa; /* page background */
+	--color-surface: #ffffff; /* cards, header, toggle */
+	--color-wash: #f2f2f2; /* hover / section header bar */
+	--color-wash-press: #ececec; /* press background */
+	--color-input: #ffffff; /* form controls (dark theme overrides below) */
+
+	/* Borders — cards and controls split in dark mode (mockup: cards #2e2e2e, inputs #333) */
+	--color-border: #eaeaea; /* control borders */
+	--color-border-card: #eaeaea; /* card borders */
+	--color-border-hover: #d5d5d5; /* hover border */
+
+	/* Text */
+	--color-text: #171717; /* primary text / header word */
+	--color-meta: #666666; /* secondary text */
+	--color-muted: #666666; /* placeholders, completed titles (dark: #888) */
+	--color-chevron: #666666; /* section chevron (dark: #999) */
+	--color-grip: #999999; /* section-header affordance (dark: #555) */
 
 	/* Single accent hue */
-	--color-accent: #0070f3; /* Vercel blue — add button, links */
+	--color-accent: #0070f3; /* plus button, links */
 	--color-accent-container: #eaf4fe; /* tonal primary-container */
 
-	/* Semantic badge washes (black text on these) */
+	/* Semantic badge washes (black text on these — same in both themes) */
 	--color-priority-low: #dcf5e9;
 	--color-priority-med: #fdf3d8;
 	--color-priority-medium: #fdf3d8; /* alias so bg-priority-medium resolves */
 	--color-priority-high: #fde8e8;
-	--color-danger: #e5484d; /* trash icon (Geist red scale) */
-	--color-input: #ffffff; /* form controls (dark theme overrides below) */
+	--color-danger: #e5484d; /* trash icon */
 
-	/* Shape — Geist radii */
-	--radius-input: 6px; /* Geist material-base */
-	--radius-card: 12px; /* Geist material-medium */
-	--radius-fab: 16px; /* Geist fullscreen / M3-ish */
+	/* Shape — mockup v11 radii */
+	--radius-input: 8px; /* inputs, dropdowns, rows, section bar */
+	--radius-card: 12px; /* page cards */
+	--radius-fab: 16px;
 
 	/* Elevation — M3 levels, used sparingly */
 	--shadow-fab: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
 	--shadow-menu:
 		0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 
-	/* Type — Geist-derived scale */
-	--text-header: 1.5rem; /* 24px */
-	--text-section: 1rem; /* 16px semibold */
-	--text-todo: 1rem; /* 16px */
-	--text-meta: 0.875rem; /* 14px */
+	/* Type — mockup v11 scale */
+	--text-header: 1.5rem; /* 24px title */
+	--text-section: 0.9375rem; /* 15px semibold section titles */
+	--text-todo: 0.9375rem; /* 15px todo titles */
+	--text-meta: 0.75rem; /* 12px meta */
 }
 
-/* Dark theme overrides (Geist dark scale) */
+/* Dark theme overrides (mockup v11 part 2: #000 page, #111 cards, #171717 inputs) */
 .dark,
 [data-theme="dark"] {
 	--color-bg: #000000;
 	--color-surface: #111111;
 	--color-input: #171717;
 	--color-border: #333333;
+	--color-border-card: #2e2e2e;
 	--color-text: #fafafa;
 	--color-wash: #1c1c1c;
+	--color-muted: #888888;
+	--color-chevron: #999999;
+	--color-grip: #555555;
+}
+
+body {
+	background-color: var(--color-bg);
+	color: var(--color-text);
+	font-family: var(--font-sans);
 }
