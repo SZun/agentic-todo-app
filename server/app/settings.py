@@ -12,6 +12,16 @@ DATABASE_URL = os.environ.get(
     "postgresql+asyncpg://postgres:postgres@localhost:5432/todo_app_dev",
 )
 
+# Fail fast on a wrong scheme: a bare postgresql:// resolves to psycopg (not
+# installed) and crashes at import with a cryptic ModuleNotFoundError on the
+# server — the message here names the fix instead.
+if not DATABASE_URL.startswith("postgresql+asyncpg://"):
+    raise ValueError(
+        "DATABASE_URL must use the postgresql+asyncpg:// scheme "
+        f"(got: {DATABASE_URL.split('://', 1)[0]}://...). "
+        "Add '+asyncpg' after 'postgresql'."
+    )
+
 AUTH_ENABLED = os.environ.get("AUTH_ENABLED", "false").strip().lower() in (
     "1",
     "true",

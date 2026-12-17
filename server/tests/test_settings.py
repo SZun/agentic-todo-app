@@ -3,6 +3,8 @@
 import importlib
 import uuid
 
+import pytest
+
 
 def _reload_settings():
     from app import settings
@@ -63,3 +65,11 @@ def test_auth_state_secret_stable_when_set(monkeypatch):
     monkeypatch.setenv("AUTH_STATE_SECRET", "fixed-secret")
     settings = _reload_settings()
     assert settings.AUTH_STATE_SECRET == "fixed-secret"
+
+
+def test_database_url_requires_asyncpg_scheme(monkeypatch):
+    """A bare postgresql:// URL resolves to psycopg (not installed) and crashes
+    at import with a cryptic ModuleNotFoundError — fail fast with a clear one."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://x:y@localhost:5432/db")
+    with pytest.raises(ValueError, match="asyncpg"):
+        _reload_settings()
