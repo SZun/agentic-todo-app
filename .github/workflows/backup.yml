@@ -1,0 +1,38 @@
+name: Weekly Neon backup
+
+on:
+  schedule:
+    # Weekly, Monday 06:00 UTC.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure pg_dump is available
+        run: |
+          if ! command -v pg_dump >/dev/null 2>&1; then
+            sudo apt-get update -y
+            sudo apt-get install -y postgresql-client
+          fi
+      - name: Dump database
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          # The wizard may have stored the value with surrounding quotes from
+          # .env.local; pg_dump needs the bare URL. Strip one quote pair.
+          url="$NEON_DATABASE_URL"
+          url="${url%\"}"
+          url="${url#\"}"
+          pg_dump "$url" -F c -f todo-app.dump
+      - name: Upload dump
+        uses: actions/upload-artifact@v4
+        with:
+          name: todo-app-dump
+          path: todo-app.dump
+          retention-days: 90
