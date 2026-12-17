@@ -298,3 +298,204 @@ describe("todo store mutations", () => {
 		expect(store.error).toBe("todo not found");
 	});
 });
+
+describe("todo store optimistic reordering", () => {
+	// Board fixture: sec-a (order 1) holds t1, t2, t3 at positions 1..3;
+	// sec-b (order 2) holds t4 at position 1.
+	const SEC_A: Section = { id: "sec-a", title: "Work", order: 1 };
+	const SEC_B: Section = { id: "sec-b", title: "Home", order: 2 };
+	const INITIAL_TODOS: Todo[] = [
+		todo("t1", "sec-a", 1),
+		todo("t2", "sec-a", 2),
+		todo("t3", "sec-a", 3),
+		todo("t4", "sec-b", 1),
+	];
+	// Full-board sync (every todo exactly once): t1 moves sec-a -> sec-b pos 2,
+	// the rest keep their sections with renumbered positions.
+	const MOVES = [
+		{ id: "t1", sectionId: "sec-b", position: 2 },
+		{ id: "t2", sectionId: "sec-a", position: 1 },
+		{ id: "t3", sectionId: "sec-a", position: 2 },
+		{ id: "t4", sectionId: "sec-b", position: 1 },
+	];
+	/**
+	 * Server truth after the move — deliberately a DIFFERENT intra-section
+	 * order than the optimistic grouping, so tests can prove the refetch
+	 * overwrites the optimistic state with server truth.
+	 */
+	const MOVED_SERVER_TODOS: Todo[] = [
+		todo("t3", "sec-a", 1),
+		todo("t2", "sec-a", 2),
+		todo("t1", "sec-b", 1),
+		todo("t4", "sec-b", 2),
+	];
+	const REORDERED_SECTIONS: Section[] = [
+		{ id: "sec-b", title: "Home", order: 1 },
+		{ id: "sec-a", title: "Work", order: 2 },
+	];
+
+	function createBoardClient(
+		moveError: string | null = null,
+		serverTodos: Todo[] = MOVED_SERVER_TODOS
+	) {
+		let moved = false;
+		return createTestClient((op) => {
+			switch (op) {
+				case "Sections":
+					return { data: { sections: [SEC_A, SEC_B] } };
+				case "Todos":
+					return { data: { todos: moved ? serverTodos : INITIAL_TODOS } };
+				case "MoveTodos":
+					if (moveError) return { errors: [{ message: moveError }] };
+					moved = true;
+					return { data: { moveTodos: serverTodos } };
+				default:
+					throw new Error(`unexpected operation: ${op}`);
+			}
+		});
+	}
+
+	function createReorderClient(reorderError: string | null = null) {
+		let reordered = false;
+		return createTestClient((op) => {
+			switch (op) {
+				case "Sections":
+					return {
+						data: { sections: reordered ? REORDERED_SECTIONS : [SEC_A, SEC_B] },
+					};
+				case "Todos":
+					return { data: { todos: INITIAL_TODOS } };
+				case "ReorderSections":
+					if (reorderError) return { errors: [{ message: reorderError }] };
+					reordered = true;
+					return { data: { reorderSections: REORDERED_SECTIONS } };
+				default:
+					throw new Error(`unexpected operation: ${op}`);
+			}
+		});
+	}
+
+	it("test_move_todos_applies_new_order_immediately_then_refetches", async () => {
+		const test = createBoardClient();
+		const store = createTodoStore(test.client);
+		await store.load();
+
+		// Call WITHOUT awaiting: the optimistic grouping must already be
+		// visible synchronously, before the mutation promise settles.
+		const promise = store.moveTodos(MOVES);
+		expect(store.todosBySection["sec-a"].map((t) => t.id)).toEqual([
+			"t2",
+			"t3",
+		]);
+		expect(store.todosBySection["sec-b"].map((t) => t.id)).toEqual([
+			"t4",
+			"t1",
+		]);
+
+		await promise;
+
+		// Final state matches the mocked refetch (server truth overwrites the
+		// optimistic grouping — note the deliberately different order).
+		expect(store.todosBySection["sec-a"].map((t) => t.id)).toEqual([
+			"t3",
+			"t2",
+		]);
+		expect(store.todosBySection["sec-b"].map((t) => t.id)).toEqual([
+			"t1",
+			"t4",
+		]);
+
+		const move = test.requests.find((r) => r.operationName === "MoveTodos");
+		expect(move?.variables).toEqual({ moves: MOVES });
+		// Refetch after the mutation: both queries re-issued after MoveTodos.
+		const names = test.requests.map((r) => r.operationName);
+		const afterMove = names.slice(names.indexOf("MoveTodos") + 1);
+		expect(afterMove).toContain("Sections");
+		expect(afterMove).toContain("Todos");
+	});
+
+	it("test_cross_section_move_regroups_todos", async () => {
+		// Consistent server truth so the post-refetch state also shows the
+		// optimistic layout.
+		const consistentTruth: Todo[] = [
+			todo("t2", "sec-a", 1),
+			todo("t3", "sec-a", 2),
+			todo("t4", "sec-b", 1),
+			todo("t1", "sec-b", 2),
+		];
+		const test = createBoardClient(null, consistentTruth);
+		const store = createTodoStore(test.client);
+		await store.load();
+
+		const promise = store.moveTodos(MOVES);
+		// Optimistic: t1 is under sec-b at index 1 immediately.
+		expect(store.todosBySection["sec-b"].map((t) => t.id)).toEqual([
+			"t4",
+			"t1",
+		]);
+		await promise;
+
+		// Cross-section move: t1 now belongs to sec-b, renumbered to position 2.
+		expect(store.todosBySection["sec-b"][1].id).toBe("t1");
+		expect(store.todosBySection["sec-b"][1].sectionId).toBe("sec-b");
+		expect(store.todosBySection["sec-b"][1].order).toBe(2);
+		// sec-a renumbered to 1..2, still all sec-a todos.
+		expect(store.todosBySection["sec-a"].map((t) => t.order)).toEqual([1, 2]);
+		expect(
+			store.todosBySection["sec-a"].every((t) => t.sectionId === "sec-a")
+		).toBe(true);
+	});
+
+	it("test_move_todos_reverts_and_sets_error_on_server_failure", async () => {
+		const test = createBoardClient("moveTodos must list every todo exactly once");
+		const store = createTodoStore(test.client);
+		await store.load();
+		// JSON deep copy: structuredClone cannot clone Svelte's reactive proxy.
+		const snapshot = JSON.parse(JSON.stringify(store.todosBySection));
+
+		await expect(store.moveTodos(MOVES)).rejects.toThrow(
+			"moveTodos must list every todo exactly once"
+		);
+		// State is exactly the pre-call snapshot; the optimistic grouping is gone.
+		expect(store.todosBySection).toEqual(snapshot);
+		expect(store.error).toBe("moveTodos must list every todo exactly once");
+	});
+
+	it("test_reorder_sections_applies_and_refetches", async () => {
+		const test = createReorderClient();
+		const store = createTodoStore(test.client);
+		await store.load();
+
+		const promise = store.reorderSections(["sec-b", "sec-a"]);
+		// Optimistic: sections reordered by the given index immediately.
+		expect(store.sections.map((s) => s.id)).toEqual(["sec-b", "sec-a"]);
+		expect(store.sections.map((s) => s.order)).toEqual([1, 2]);
+
+		await promise;
+
+		// Final state matches the mocked refetch.
+		expect(store.sections.map((s) => s.id)).toEqual(["sec-b", "sec-a"]);
+		expect(store.sections[0].title).toBe("Home");
+
+		const req = test.requests.find(
+			(r) => r.operationName === "ReorderSections"
+		);
+		expect(req?.variables).toEqual({ sectionIds: ["sec-b", "sec-a"] });
+	});
+
+	it("test_reorder_sections_reverts_and_sets_error_on_server_failure", async () => {
+		const test = createReorderClient("reorderSections must list every section exactly once");
+		const store = createTodoStore(test.client);
+		await store.load();
+		// JSON deep copy: structuredClone cannot clone Svelte's reactive proxy.
+		const snapshot = JSON.parse(JSON.stringify(store.sections));
+
+		await expect(
+			store.reorderSections(["sec-b", "sec-a"])
+		).rejects.toThrow("reorderSections must list every section exactly once");
+		expect(store.sections).toEqual(snapshot);
+		expect(store.error).toBe(
+			"reorderSections must list every section exactly once"
+		);
+	});
+});

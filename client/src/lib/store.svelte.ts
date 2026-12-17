@@ -8,8 +8,9 @@
  *
  * Gateway ruling: the Section type has NO nested todos — `load()` fetches
  * the Sections and Todos queries in parallel and groups todos by
- * `sectionId` client-side. Every mutation is a plain (non-optimistic)
- * mutation followed by a state refetch; optimistic updates land in slice 3.
+ * `sectionId` client-side. Plain mutations are a mutation followed by a
+ * state refetch; `moveTodos`/`reorderSections` apply optimistically and
+ * revert to a snapshot on server failure.
  */
 import { gql, type ApolloClient, type DocumentNode } from "@apollo/client";
 import { apiClient } from "./api/client";
@@ -64,6 +65,22 @@ export interface TodoStore {
 	): Promise<void>;
 	/** Rejects on server error; callers keep the row and show a toast. */
 	deleteTodo(id: string): Promise<void>;
+	/**
+	 * Optimistic full-board move: every todo exactly once, `position` 1..n
+	 * per section (backend contract). Applies the new grouping immediately,
+	 * mutates, then refetches. On server error the pre-call state is
+	 * restored, `error` is set, and the promise rejects (callers
+	 * `.catch(() => {})` per TodoBoard convention).
+	 */
+	moveTodos(
+		moves: Array<{ id: string; sectionId: string; position: number }>
+	): Promise<void>;
+	/**
+	 * Optimistic section reorder: `sectionIds` is the exact set of sections,
+	 * ordered 1..n (backend contract). Same apply/mutate/refetch/revert-on-
+	 * failure behavior as `moveTodos`.
+	 */
+	reorderSections(sectionIds: string[]): Promise<void>;
 }
 
 // Mirrors client/src/lib/graphql/operations.graphql verbatim.
@@ -112,7 +129,7 @@ const CREATE_TODO_MUTATION = gql`
 		$sectionId: UUID!
 		$title: String!
 		$priority: Priority
-		$dueDate: Date
+		$dueDate: DateTime
 	) {
 		createTodo(
 			sectionId: $sectionId
@@ -145,7 +162,7 @@ const UPDATE_TODO_MUTATION = gql`
 		$id: UUID!
 		$title: String!
 		$priority: Priority!
-		$dueDate: Date
+		$dueDate: DateTime
 	) {
 		updateTodo(id: $id, title: $title, priority: $priority, dueDate: $dueDate) {
 			id
@@ -165,11 +182,86 @@ const DELETE_TODO_MUTATION = gql`
 	}
 `;
 
+const MOVE_TODOS_MUTATION = gql`
+	mutation MoveTodos($moves: [TodoMove!]!) {
+		moveTodos(moves: $moves) {
+			id
+			sectionId
+			title
+			priority
+			dueDate
+			completed
+			order
+		}
+	}
+`;
+
+const REORDER_SECTIONS_MUTATION = gql`
+	mutation ReorderSections($sectionIds: [UUID!]!) {
+		reorderSections(sectionIds: $sectionIds) {
+			id
+			title
+			order
+		}
+	}
+`;
+
 function errorMessage(err: unknown): string {
 	const graphQLErrors = (err as { graphQLErrors?: Array<{ message: string }> })
 		?.graphQLErrors;
 	if (graphQLErrors?.[0]?.message) return graphQLErrors[0].message;
 	return err instanceof Error ? err.message : String(err);
+}
+
+/** Deep copy of reactive state for revert snapshots. structuredClone cannot
+ * clone Svelte's reactive proxy, so use a JSON copy (state is plain data). */
+function deepCopy<T>(value: T): T {
+	return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Optimistic regrouping for moveTodos: each move places its todo at
+ * `position` in its target section; every group is sorted by position
+ * ascending. Pure — returns a new grouping, never mutates the input.
+ * Per the backend contract the moves list contains every todo exactly once.
+ */
+function applyTodoMoves(
+	todosBySection: Record<string, Todo[]>,
+	moves: Array<{ id: string; sectionId: string; position: number }>
+): Record<string, Todo[]> {
+	const byId: Record<string, Todo> = {};
+	for (const list of Object.values(todosBySection)) {
+		for (const t of list) byId[t.id] = t;
+	}
+	const grouped: Record<string, Todo[]> = {};
+	for (const move of moves) {
+		const source = byId[move.id];
+		if (!source) continue;
+		const moved: Todo = {
+			...source,
+			sectionId: move.sectionId,
+			order: move.position,
+		};
+		(grouped[move.sectionId] ??= []).push(moved);
+	}
+	for (const list of Object.values(grouped)) {
+		list.sort((a, b) => a.order - b.order);
+	}
+	return grouped;
+}
+
+/**
+ * Optimistic section reorder: `sections` sorted by the given id order,
+ * with `order` renumbered 1..n to match the backend contract. Pure.
+ */
+function applySectionReorder(sections: Section[], sectionIds: string[]): Section[] {
+	const byId = new Map(sections.map((s) => [s.id, s]));
+	const reordered: Section[] = [];
+	sectionIds.forEach((id, index) => {
+		const section = byId.get(id);
+		if (section) reordered.push({ ...section, order: index + 1 });
+	});
+	return reordered;
 }
 
 export function createTodoStore(client: ApolloClient): TodoStore {
@@ -231,6 +323,32 @@ export function createTodoStore(client: ApolloClient): TodoStore {
 		}
 	}
 
+	/**
+	 * Optimistic flow for reorder/move: snapshot → apply optimistically
+	 * (reassigning the `$state` locals so reactivity works) → mutate →
+	 * refetch (server truth overwrites the optimistic state). On any
+	 * failure (mutate OR refetch): restore the snapshot, set `error`,
+	 * re-throw so callers can `.catch(() => {})`.
+	 */
+	async function optimisticMutation(
+		mutation: DocumentNode,
+		variables: Record<string, unknown>,
+		applyOptimistic: () => void
+	) {
+		const sectionsSnapshot = deepCopy(sections);
+		const todosSnapshot = deepCopy(todosBySection);
+		applyOptimistic();
+		try {
+			await client.mutate({ mutation, variables });
+			await fetchState();
+		} catch (err) {
+			sections = sectionsSnapshot;
+			todosBySection = todosSnapshot;
+			error = errorMessage(err);
+			throw err;
+		}
+	}
+
 	return {
 		get sections() {
 			return sections;
@@ -287,6 +405,18 @@ export function createTodoStore(client: ApolloClient): TodoStore {
 		},
 		async deleteTodo(id: string) {
 			await mutateAndRefresh(DELETE_TODO_MUTATION, { id });
+		},
+		async moveTodos(
+			moves: Array<{ id: string; sectionId: string; position: number }>
+		) {
+			await optimisticMutation(MOVE_TODOS_MUTATION, { moves }, () => {
+				todosBySection = applyTodoMoves(todosBySection, moves);
+			});
+		},
+		async reorderSections(sectionIds: string[]) {
+			await optimisticMutation(REORDER_SECTIONS_MUTATION, { sectionIds }, () => {
+				sections = applySectionReorder(sections, sectionIds);
+			});
 		},
 	};
 }
