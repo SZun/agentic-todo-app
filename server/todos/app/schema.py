@@ -94,6 +94,23 @@ class Mutation:
         return _to_graphql(todo)
 
     @strawberry.mutation
+    async def update_todo(
+        id: uuid.UUID,
+        title: str,
+        priority: Priority,
+        due_date: date | None = None,
+    ) -> Todo:
+        async with async_session() as session:
+            todo = await session.get(TodoModel, id)
+            if todo is None:
+                raise ValueError(f"Todo {id} not found")
+            todo.title = title
+            todo.priority = priority
+            todo.due_date = due_date
+            await session.commit()
+        return _to_graphql(todo)
+
+    @strawberry.mutation
     async def delete_todo(id: uuid.UUID) -> bool:
         async with async_session() as session:
             todo = await session.get(TodoModel, id)

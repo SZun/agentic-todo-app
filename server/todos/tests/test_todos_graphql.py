@@ -92,6 +92,75 @@ async def test_delete_todo_returns_true_and_removes_it(db, schema):
     assert data["todo"] is None
 
 
+TODO_FIELDS = "{ id sectionId title priority dueDate completed order }"
+
+
+async def test_update_todo_changes_title_priority_and_date(db, schema):
+    todo = await _create_todo(schema, uuid.uuid4(), "Draft")
+    original_order = todo["order"]
+
+    data = await _execute(
+        schema,
+        _mutation(
+            f'updateTodo(id: "{todo["id"]}", title: "Final", priority: HIGH, '
+            f'dueDate: "2026-12-31") {TODO_FIELDS}'
+        ),
+    )
+    updated = data["updateTodo"]
+    assert updated["id"] == todo["id"]
+    assert updated["title"] == "Final"
+    assert updated["priority"] == "HIGH"
+    assert updated["dueDate"] == "2026-12-31"
+    assert updated["completed"] is False
+    assert updated["order"] == original_order
+
+    # Re-query independently to confirm persistence.
+    data = await _execute(schema, f"{{ todo(id: \"{todo['id']}\") {TODO_FIELDS} }}")
+    reloaded = data["todo"]
+    assert reloaded["title"] == "Final"
+    assert reloaded["priority"] == "HIGH"
+    assert reloaded["dueDate"] == "2026-12-31"
+    assert reloaded["order"] == original_order
+
+
+async def test_update_todo_does_not_change_completed(db, schema):
+    todo = await _create_todo(schema, uuid.uuid4(), "Ship it")
+    await _execute(
+        schema,
+        _mutation(f'toggleTodoCompleted(id: "{todo["id"]}") {{ id completed }}'),
+    )
+
+    data = await _execute(
+        schema,
+        _mutation(f'updateTodo(id: "{todo["id"]}", title: "Shipped it", priority: LOW) {TODO_FIELDS}'),
+    )
+    assert data["updateTodo"]["completed"] is True
+    assert data["updateTodo"]["title"] == "Shipped it"
+
+
+async def test_update_todo_can_clear_due_date(db, schema):
+    todo = await _create_todo(schema, uuid.uuid4(), "Deadline", ', dueDate: "2026-12-18"')
+    assert todo["dueDate"] == "2026-12-18"
+
+    data = await _execute(
+        schema,
+        _mutation(f'updateTodo(id: "{todo["id"]}", title: "No deadline", priority: LOW, dueDate: null) {TODO_FIELDS}'),
+    )
+    assert data["updateTodo"]["dueDate"] is None
+
+    data = await _execute(schema, f'{{ todo(id: "{todo["id"]}") {{ dueDate }} }}')
+    assert data["todo"]["dueDate"] is None
+
+
+async def test_update_todo_missing_id_raises(db, schema):
+    missing = uuid.uuid4()
+    result = await schema.execute(
+        _mutation(f'updateTodo(id: "{missing}", title: "x", priority: LOW) {{ id }}')
+    )
+    assert result.errors, "updating an unknown id should error cleanly"
+    assert "not found" in result.errors[0].message.lower()
+
+
 async def test_todos_filtered_by_section_and_ordered(db, schema):
     section_a = uuid.uuid4()
     section_b = uuid.uuid4()
