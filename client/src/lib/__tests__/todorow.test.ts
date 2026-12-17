@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Priority, type TodosQuery } from "../graphql/generated";
@@ -92,6 +94,23 @@ describe("TodoRow", () => {
 		const trash = getByLabelText("Delete todo");
 		expect(trash.className).toContain("trash");
 		expect(trash.querySelector("svg")).toBeTruthy();
+	});
+
+	// jsdom does not compute :hover, so the hover wash is pinned structurally:
+	// the button keeps the `.trash` class hook (asserted above) and the scoped
+	// CSS must define a `.trash:hover` wash driven by the --color-danger-wash
+	// token, with a short transition disabled under prefers-reduced-motion.
+	// Real hover rendering is verified in the browser (task-trash-hover-report).
+	it("trash button carries a token-driven danger hover wash rule", () => {
+		const css = readFileSync(
+			resolve(process.cwd(), "src/lib/components/TodoRow.svelte"),
+			"utf8"
+		);
+		const hoverRule = css.match(/\.trash:hover\s*{[^}]*}/);
+		expect(hoverRule).toBeTruthy();
+		expect(hoverRule?.[0]).toContain("var(--color-danger-wash)");
+		expect(css).toContain("transition");
+		expect(css).toContain("prefers-reduced-motion");
 	});
 
 	it("groups priority and due date in a sub-row wrapper (mockup mobile .sub)", () => {

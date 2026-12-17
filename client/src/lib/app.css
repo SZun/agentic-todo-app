@@ -35,6 +35,7 @@
 	--color-priority-medium: #fdf3d8; /* alias so bg-priority-medium resolves */
 	--color-priority-high: #fde8e8;
 	--color-danger: #e5484d; /* trash icon */
+	--color-danger-wash: #fcecec; /* danger hover wash (≈10% danger on white) */
 
 	/* Shape — mockup v11 radii */
 	--radius-input: 8px; /* inputs, dropdowns, rows, section bar */
@@ -67,6 +68,8 @@
 	--color-border-card: #2e2e2e;
 	--color-text: #fafafa;
 	--color-wash: #1c1c1c;
+	/* Translucent so the wash reads on #111 cards / #171717 inputs. */
+	--color-danger-wash: rgb(229 72 77 / 0.2);
 	--color-muted: #888888;
 	--color-chevron: #999999;
 	--color-grip: #555555;

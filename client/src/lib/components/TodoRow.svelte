@@ -247,14 +247,27 @@
 
 	.trash {
 		color: var(--color-danger);
-		background: none;
+		background-color: transparent;
 		border: none;
 		display: inline-flex;
 		padding: 2px;
+		border-radius: 4px; /* matches the focus-visible radius */
 		flex-shrink: 0;
 		cursor: pointer;
+		transition: background-color 120ms ease;
 		/* Desktop order: trash last (mockup). Mobile: right after the title. */
 		order: 1;
+	}
+
+	/* Subtle destructive affordance: a danger wash, not a call to action. */
+	.trash:hover {
+		background-color: var(--color-danger-wash);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.trash {
+			transition: none;
+		}
 	}
 
 	/* Desktop: priority + date sit inline in the row. */

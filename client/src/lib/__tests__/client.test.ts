@@ -18,4 +18,12 @@ describe("design tokens", () => {
 		const css = readFileSync(resolve(process.cwd(), "src/lib/app.css"), "utf8");
 		expect(css).toContain("--color-accent: #0070f3");
 	});
+
+	it("app.css defines a danger wash token with light and dark values", () => {
+		const css = readFileSync(resolve(process.cwd(), "src/lib/app.css"), "utf8");
+		const themeBlock = css.slice(0, css.indexOf(".dark"));
+		const darkBlock = css.slice(css.indexOf(".dark"));
+		expect(themeBlock).toContain("--color-danger-wash:");
+		expect(darkBlock).toContain("--color-danger-wash:");
+	});
 });

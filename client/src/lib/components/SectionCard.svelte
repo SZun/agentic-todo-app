@@ -131,9 +131,22 @@
 		display: inline-flex;
 		padding: 2px;
 		border: none;
-		background: none;
+		background-color: transparent;
+		border-radius: 4px; /* matches the focus-visible radius */
 		color: var(--color-danger);
 		cursor: pointer;
+		transition: background-color 120ms ease;
+	}
+
+	/* Subtle destructive affordance: a danger wash, not a call to action. */
+	.trash:hover {
+		background-color: var(--color-danger-wash);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.trash {
+			transition: none;
+		}
 	}
 
 	.sec-chev:focus-visible,
