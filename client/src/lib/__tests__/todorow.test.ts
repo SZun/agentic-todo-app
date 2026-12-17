@@ -126,14 +126,15 @@ describe("TodoRow", () => {
 
 	describe("inline editing", () => {
 		it("test_double_click_title_opens_inline_edit", async () => {
-			const { getByText, getByLabelText, getByRole } = render(TodoRow, {
+			const { getByText, getByLabelText, queryByRole } = render(TodoRow, {
 				props: { todo: makeTodo() },
 			});
 			await fireEvent.doubleClick(getByText("Buy milk"));
 			const input = getByLabelText("Todo title") as HTMLInputElement;
 			expect(input.value).toBe("Buy milk");
-			expect(getByRole("button", { name: "Save" })).toBeTruthy();
-			expect(getByRole("button", { name: "Cancel" })).toBeTruthy();
+			// Blur-to-save replaced the Save/Cancel buttons entirely.
+			expect(queryByRole("button", { name: "Save" })).toBeNull();
+			expect(queryByRole("button", { name: "Cancel" })).toBeNull();
 		});
 
 		it("test_enter_on_title_opens_inline_edit", async () => {
@@ -147,33 +148,41 @@ describe("TodoRow", () => {
 			expect(getByLabelText("Todo title")).toBeTruthy();
 		});
 
-		it("test_save_disabled_when_title_empty", async () => {
-			const { getByText, getByLabelText, getByRole } = render(TodoRow, {
-				props: { todo: makeTodo() },
-			});
-			await fireEvent.doubleClick(getByText("Buy milk"));
-			const input = getByLabelText("Todo title") as HTMLInputElement;
-			const save = getByRole("button", { name: "Save" });
+		it.each([
+			["", "empty"],
+			["   ", "whitespace-only"],
+		])(
+			"test_%s_draft_on_blur_cancels_instead_of_blank",
+			async (value, _label) => {
+				const onUpdate = vi.fn();
+				const { getByText, getByLabelText, queryByLabelText } = render(
+					TodoRow,
+					{ props: { todo: makeTodo(), onUpdate } }
+				);
+				await fireEvent.doubleClick(getByText("Buy milk"));
+				await fireEvent.input(getByLabelText("Todo title"), {
+					target: { value },
+				});
+				await fireEvent.blur(getByLabelText("Todo title"));
 
-			await fireEvent.input(input, { target: { value: "" } });
-			expect((save as HTMLButtonElement).disabled).toBe(true);
-			// Whitespace-only never blanks the row either.
-			await fireEvent.input(input, { target: { value: "   " } });
-			expect((save as HTMLButtonElement).disabled).toBe(true);
-		});
+				// Blur with a blank draft cancels: no update, row keeps its title.
+				expect(onUpdate).not.toHaveBeenCalled();
+				expect(queryByLabelText("Todo title")).toBeNull();
+				expect(getByText("Buy milk")).toBeTruthy();
+			}
+		);
 
-		it("test_save_emits_update_with_new_title", async () => {
+		it("test_blur_saves_edited_title", async () => {
 			const todo = makeTodo();
 			const onUpdate = vi.fn();
-			const { getByText, getByLabelText, getByRole, queryByLabelText } = render(
-				TodoRow,
-				{ props: { todo, onUpdate } }
-			);
+			const { getByText, getByLabelText, queryByLabelText } = render(TodoRow, {
+				props: { todo, onUpdate },
+			});
 			await fireEvent.doubleClick(getByText("Buy milk"));
 			await fireEvent.input(getByLabelText("Todo title"), {
 				target: { value: "  Buy cheese  " },
 			});
-			await fireEvent.click(getByRole("button", { name: "Save" }));
+			await fireEvent.blur(getByLabelText("Todo title"));
 
 			// Title is trimmed and edit mode closes (prop unchanged → old title).
 			expect(onUpdate).toHaveBeenCalledWith(todo, { title: "Buy cheese" });
@@ -181,16 +190,29 @@ describe("TodoRow", () => {
 			expect(getByText("Buy milk")).toBeTruthy();
 		});
 
-		it("test_cancel_restores_title", async () => {
-			const { getByText, getByLabelText, getByRole, queryByLabelText } = render(
-				TodoRow,
-				{ props: { todo: makeTodo() } }
-			);
-			await fireEvent.doubleClick(getByText("Buy milk"));
-			await fireEvent.input(getByLabelText("Todo title"), {
-				target: { value: "Discarded draft" },
+		it("test_enter_saves_edited_title", async () => {
+			const todo = makeTodo();
+			const onUpdate = vi.fn();
+			const { getByText, getByLabelText, queryByLabelText } = render(TodoRow, {
+				props: { todo, onUpdate },
 			});
-			await fireEvent.click(getByRole("button", { name: "Cancel" }));
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			const input = getByLabelText("Todo title");
+			await fireEvent.input(input, { target: { value: "Enter saved" } });
+			await fireEvent.keyDown(input, { key: "Enter" });
+
+			expect(onUpdate).toHaveBeenCalledWith(todo, { title: "Enter saved" });
+			expect(queryByLabelText("Todo title")).toBeNull();
+		});
+
+		it("test_escape_cancels_and_restores_title", async () => {
+			const { getByText, getByLabelText, queryByLabelText } = render(TodoRow, {
+				props: { todo: makeTodo() },
+			});
+			await fireEvent.doubleClick(getByText("Buy milk"));
+			const input = getByLabelText("Todo title");
+			await fireEvent.input(input, { target: { value: "Discarded draft" } });
+			await fireEvent.keyDown(input, { key: "Escape" });
 
 			// Edit mode closes and the untouched title is still on the row…
 			expect(queryByLabelText("Todo title")).toBeNull();
@@ -250,7 +272,7 @@ describe("TodoRow", () => {
 		it("test_completed_todo_row_remains_editable_and_saves", async () => {
 			const todo = makeTodo({ completed: true });
 			const onUpdate = vi.fn();
-			const { getByText, getByLabelText, getByRole } = render(TodoRow, {
+			const { getByText, getByLabelText } = render(TodoRow, {
 				props: { todo, onUpdate },
 			});
 			// Completed rows stay fully editable.
@@ -261,7 +283,7 @@ describe("TodoRow", () => {
 			await fireEvent.input(getByLabelText("Todo title"), {
 				target: { value: "Renamed" },
 			});
-			await fireEvent.click(getByRole("button", { name: "Save" }));
+			await fireEvent.blur(getByLabelText("Todo title"));
 
 			expect(onUpdate).toHaveBeenCalledWith(todo, { title: "Renamed" });
 			// The patch must not carry `completed`.

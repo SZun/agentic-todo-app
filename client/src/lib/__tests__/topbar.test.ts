@@ -139,7 +139,7 @@ describe("TopBar (todo mode)", () => {
 		expect(select.className).toContain("bg-priority-medium");
 	});
 
-	it("groups title+mode in row1 and section/priority/date/plus in row2 (mockup mobile structure)", () => {
+	it("groups mode+title in row1 and section/priority/date/plus in row2 (mockup mobile structure)", () => {
 		const { container, getByLabelText } = render(TopBar, {
 			props: { sections, mode: "todo" },
 		});
@@ -147,9 +147,12 @@ describe("TopBar (todo mode)", () => {
 		const row2 = container.querySelector(".row2");
 		expect(row1).toBeTruthy();
 		expect(row2).toBeTruthy();
-		// row1: title input first, mode select after (mockup desktop order too)
+		// row1: mode select first, title input after (relocated per user request)
+		expect(row1?.firstElementChild).toBe(getByLabelText("Mode"));
 		expect(row1?.querySelector("input")).toBeTruthy();
-		expect(row1?.contains(getByLabelText("Mode"))).toBe(true);
+		expect(row1?.lastElementChild).toBe(row1?.querySelector("input"));
+		// The relocated mode dropdown carries the smaller dd-mode variant.
+		expect(getByLabelText("Mode").className).toContain("dd-mode");
 		// row2: section list, priority, date, add — all after row1 in DOM
 		expect(row2?.contains(getByLabelText("Section"))).toBe(true);
 		expect(row2?.contains(getByLabelText("Priority"))).toBe(true);

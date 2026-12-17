@@ -253,12 +253,12 @@ describe("slice-1 core CRUD", () => {
 		const backend = createBackend();
 		const { getByLabelText, getByRole, getByText } = await renderBoard(backend);
 
-		// Open inline edit on the first row, retitle, save.
+		// Open inline edit on the first row, retitle, blur out to save.
 		await fireEvent.doubleClick(getByText("Buy milk"));
 		await fireEvent.input(getByLabelText("Todo title"), {
 			target: { value: "Buy cheese" },
 		});
-		await fireEvent.click(getByRole("button", { name: "Save" }));
+		await fireEvent.blur(getByLabelText("Todo title"));
 
 		await waitFor(() =>
 			expect(
@@ -288,7 +288,7 @@ describe("slice-1 core CRUD", () => {
 		await fireEvent.input(getByLabelText("Todo title"), {
 			target: { value: "Buy cheese" },
 		});
-		await fireEvent.click(getByRole("button", { name: "Save" }));
+		await fireEvent.blur(getByLabelText("Todo title"));
 
 		// Error toast visible with the server message…
 		const toast = await waitFor(() => getByRole("alert"));

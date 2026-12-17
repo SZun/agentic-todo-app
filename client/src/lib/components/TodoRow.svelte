@@ -29,8 +29,9 @@
 	);
 
 	// Inline title edit mode (pinned state machine): double-click or Enter on
-	// the focused title opens it; Enter saves, Esc cancels; while open, the
-	// priority/date controls are disabled (no interleaved updates).
+	// the focused title opens it; blur or Enter saves, Esc cancels; while open,
+	// the priority/date controls are disabled (no interleaved updates). No
+	// Save/Cancel buttons — the commit paths are keyboard + blur only.
 	let editing = $state(false);
 	// Seeded on open/cancel and re-synced by the effect below; empty here so
 	// the initial prop read doesn't leak a stale value into reactive state.
@@ -57,6 +58,13 @@
 	function cancel() {
 		editing = false;
 		draft = todo.title;
+	}
+
+	// Blur commits the draft — except a blank one, which cancels so the row
+	// is never blanked (same rule as the removed disabled-Save guard).
+	function handleBlur() {
+		if (draft.trim()) save();
+		else cancel();
 	}
 </script>
 
@@ -96,16 +104,8 @@
 				if (e.key === "Enter") save();
 				else if (e.key === "Escape") cancel();
 			}}
+			onblur={handleBlur}
 		/>
-		<button
-			type="button"
-			class="edit-save"
-			disabled={!draft.trim()}
-			onclick={save}
-		>
-			Save
-		</button>
-		<button type="button" class="edit-cancel" onclick={cancel}> Cancel </button>
 	{:else}
 		<!-- Keyboard path: focusable title; Enter opens inline edit. -->
 		<span
@@ -216,35 +216,6 @@
 		color: var(--color-text);
 	}
 
-	/* Save/Cancel derived from Option B tokens (mockup has no edit-row markup). */
-	.edit-save {
-		flex-shrink: 0;
-		padding: 4px 12px;
-		border: none;
-		border-radius: 9999px;
-		background-color: var(--color-accent);
-		color: #fff;
-		font-size: 12px;
-		font-weight: 500;
-		cursor: pointer;
-	}
-
-	.edit-save:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
-
-	.edit-cancel {
-		flex-shrink: 0;
-		padding: 4px 12px;
-		border: 1px solid var(--color-border);
-		border-radius: 9999px;
-		background: none;
-		color: var(--color-text);
-		font-size: 12px;
-		cursor: pointer;
-	}
-
 	.prio {
 		height: 30px;
 		width: 96px;
@@ -295,8 +266,6 @@
 	.trash:focus-visible,
 	.todo-t:focus-visible,
 	.todo-edit:focus-visible,
-	.edit-save:focus-visible,
-	.edit-cancel:focus-visible,
 	.prio:focus-visible,
 	.rdate:focus-visible {
 		outline: 2px solid var(--color-text);

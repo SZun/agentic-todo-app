@@ -68,17 +68,12 @@
 	}
 </script>
 
-<!-- Mockup v11 .topbar: row1 = title + mode; row2 = list + priority + date + plus.
-     >640px collapses to the single centered row via display:contents. -->
+<!-- Mockup v11 .topbar, user-requested deviation: row1 = mode + title (mode
+     relocated left of the input and narrowed via .dd-mode); row2 = list +
+     priority + date + plus. >640px collapses to the single centered row via
+     display:contents. -->
 <form class="topbar" onsubmit={handleSubmit}>
 	<div class="row1">
-		<input
-			type="text"
-			placeholder={mode === "todo" ? "Add a todo…" : "New section…"}
-			aria-label="Title"
-			bind:value={title}
-			class="inp bg-input border-border"
-		/>
 		<select
 			aria-label="Mode"
 			value={mode}
@@ -86,11 +81,18 @@
 				onModeChange?.(
 					(event.currentTarget as HTMLSelectElement).value as Mode
 				)}
-			class="dd dd-narrow bg-input border-border"
+			class="dd dd-mode bg-input border-border"
 		>
 			<option value="section">Section</option>
 			<option value="todo">Todo</option>
 		</select>
+		<input
+			type="text"
+			placeholder={mode === "todo" ? "Add a todo…" : "New section…"}
+			aria-label="Title"
+			bind:value={title}
+			class="inp bg-input border-border"
+		/>
 	</div>
 	<div class="row2">
 		{#if mode === "todo"}
@@ -195,6 +197,14 @@
 		text-align: center;
 		flex-shrink: 0;
 		font-family: inherit;
+	}
+
+	/* User-requested shrink for the relocated mode dropdown: tighter padding
+	   and a smaller font than .dd, same style tokens otherwise. */
+	.dd-mode {
+		padding: 5px 3px;
+		font-size: 11px;
+		width: 72px;
 	}
 
 	/* Mockup: pastel washes keep BLACK text in both themes (mockup-v11.html:296-310)
