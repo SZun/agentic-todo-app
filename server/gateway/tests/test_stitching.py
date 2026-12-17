@@ -170,6 +170,25 @@ async def test_subgraph_graphql_error_passes_through(schema, monkeypatch):
     assert result.data is None
 
 
+async def test_create_section_duplicate_error_passes_through(schema, monkeypatch):
+    """The sections service's duplicate-title error reaches the client verbatim."""
+    _install_mock_transport(
+        monkeypatch,
+        lambda request: httpx.Response(
+            200,
+            json={"errors": [{"message": 'Section "School" already exists'}]},
+        ),
+    )
+
+    result = await schema.execute(
+        'mutation { createSection(title: "School") { id } }'
+    )
+
+    assert result.errors, "the duplicate-title error must surface"
+    assert "already exists" in result.errors[0].message
+    assert result.data is None
+
+
 async def test_non_json_response_raises_subgraph_error(monkeypatch):
     """A 2xx response with a non-JSON body must raise SubgraphError, not JSONDecodeError."""
     _install_mock_transport(

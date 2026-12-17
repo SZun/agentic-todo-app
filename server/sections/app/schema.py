@@ -51,9 +51,21 @@ class Query:
 class Mutation:
     @strawberry.mutation
     async def create_section(title: str, order: int | None = None) -> Section:
-        if not title.strip():
+        trimmed = title.strip()
+        if not trimmed:
             raise SectionValidationError("Section title must not be blank")
         async with async_session() as session:
+            # Duplicate guard: compare trimmed, case-insensitive titles only —
+            # storage semantics stay untouched (the raw title is stored as-is).
+            existing = await session.scalar(
+                select(SectionModel).where(
+                    func.lower(func.trim(SectionModel.title)) == trimmed.lower()
+                )
+            )
+            if existing is not None:
+                raise SectionValidationError(
+                    f'Section "{trimmed}" already exists'
+                )
             if order is None:
                 current_max = await session.scalar(
                     select(func.max(SectionModel.order))
