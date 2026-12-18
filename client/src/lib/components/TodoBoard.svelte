@@ -27,7 +27,7 @@
 	});
 
 	// Mutations reject on server error (store already recorded store.error →
-	// toast); callers swallow the rejection so it never becomes unhandled.
+	// toast). TopBar keeps its draft until the save succeeds.
 	function handleCreateTodo({
 		title,
 		sectionId,
@@ -39,13 +39,11 @@
 		priority: Priority;
 		dueDate: string | null;
 	}) {
-		store
-			.createTodo(sectionId, title, priority, dueDate ?? undefined)
-			.catch(() => {});
+		return store.createTodo(sectionId, title, priority, dueDate ?? undefined);
 	}
 
 	function handleCreateSection({ title }: { title: string }) {
-		store.createSection(title).catch(() => {});
+		return store.createSection(title);
 	}
 
 	function handleDeleteSection(section: Section) {
@@ -173,7 +171,6 @@
 			onDeleteTodo={handleDeleteTodo}
 			onUpdateTodo={handleUpdateTodo}
 			onReorderTodos={(todos) => handleReorderTodos(section.id, todos)}
-			onAddTodo={(title) => store.createTodo(section.id, title)}
 			onAddSubsection={canNest(section)
 				? (title) => store.createSection(title, undefined, section.id)
 				: undefined}

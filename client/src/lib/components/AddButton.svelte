@@ -2,11 +2,13 @@
 	let {
 		label,
 		disabled = false,
+		compact = false,
 		expanded,
 		onclick,
 	}: {
 		label: string;
 		disabled?: boolean;
+		compact?: boolean;
 		expanded?: boolean;
 		onclick?: () => void;
 	} = $props();
@@ -15,6 +17,7 @@
 <button
 	type={onclick ? "button" : "submit"}
 	class="plus"
+	class:compact
 	aria-label={label}
 	title={label}
 	aria-expanded={expanded}
@@ -22,8 +25,8 @@
 	{onclick}
 >
 	<svg
-		width="16"
-		height="16"
+		width={compact ? 14 : 16}
+		height={compact ? 14 : 16}
 		viewBox="0 0 24 24"
 		fill="none"
 		stroke="#fff"
@@ -49,6 +52,15 @@
 		box-shadow: var(--shadow-fab);
 		cursor: pointer;
 		transition: background-color 120ms ease;
+	}
+
+	/* Keep the 18px circle aligned with the trash control, with a larger hit area. */
+	.compact {
+		width: 24px;
+		height: 24px;
+		padding: 3px;
+		background-clip: content-box;
+		box-shadow: none;
 	}
 
 	/* Apex element: deepened accent on hover (disabled never washes). */

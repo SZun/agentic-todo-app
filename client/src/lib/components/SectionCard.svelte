@@ -17,7 +17,6 @@
 		initiallyCollapsed = false,
 		onCollapsedChange,
 		onRename,
-		onAddTodo,
 		onAddSubsection,
 		section,
 		todos,
@@ -32,7 +31,6 @@
 		initiallyCollapsed?: boolean;
 		onCollapsedChange?: (value: boolean) => void;
 		onRename?: (title: string) => Promise<void>;
-		onAddTodo?: (title: string) => Promise<void>;
 		onAddSubsection?: (title: string) => Promise<void>;
 		section: Section;
 		todos: Todo[];
@@ -65,6 +63,23 @@
 			});
 	}
 
+	let subsectionTitle = $state("");
+	let saving = $state(false);
+	async function addSubsection(event: SubmitEvent) {
+		event.preventDefault();
+		const title = subsectionTitle.trim();
+		if (!title || saving || !onAddSubsection) return;
+		saving = true;
+		try {
+			await onAddSubsection(title);
+			subsectionTitle = "";
+			addingChild = false;
+		} catch {
+			// Keep the draft while the board displays the error.
+		} finally {
+			saving = false;
+		}
+	}
 	let addingChild = $state(false);
 	let collapsed = $state(untrack(() => initiallyCollapsed));
 	$effect(() => {
@@ -91,49 +106,6 @@
 		onReorderTodos?.(e.detail.items);
 	}
 </script>
-
-{#snippet composer(
-	label: string,
-	save: (title: string) => Promise<void>,
-	child = false
-)}
-	<form
-		class="flex items-center gap-2 px-2 py-1"
-		onsubmit={async (event) => {
-			event.preventDefault();
-			const input = event.currentTarget.elements.namedItem(
-				"title"
-			) as HTMLInputElement;
-			const title = input.value.trim();
-			if (!title || input.disabled) return;
-			input.disabled = true;
-			try {
-				await save(title);
-				input.value = "";
-				if (child) addingChild = false;
-			} catch {
-				/* Board toast reports errors. Keep the draft. */
-			} finally {
-				input.disabled = false;
-			}
-		}}
-	>
-		<input
-			type="text"
-			name="title"
-			required
-			aria-label={label + " in " + section.title}
-			placeholder={label}
-			class="min-w-0 flex-1 rounded-lg border border-border bg-input p-2 text-sm"
-		/>
-		<AddButton
-			label={(child ? "Add subsection to " : "Add todo to ") + section.title}
-		/>
-		{#if child}<button type="button" onclick={() => (addingChild = false)}>
-				Cancel
-			</button>{/if}
-	</form>
-{/snippet}
 
 <!-- Elevation pass (user-requested, deviation from mockup v11's flat .sec):
      each section is a raised card (surface + border + subtle shadow) with a
@@ -199,9 +171,12 @@
 		{/if}
 		{#if onAddSubsection}
 			<AddButton
+				compact
+				disabled={saving}
 				label={"Add subsection in " + section.title}
 				expanded={addingChild && !collapsed}
 				onclick={() => {
+					if (addingChild && !collapsed) subsectionTitle = "";
 					addingChild = collapsed || !addingChild;
 					collapsed = false;
 				}}
@@ -232,7 +207,32 @@
 	</div>
 	{#if !collapsed}
 		{#if addingChild && onAddSubsection}
-			{@render composer("Subsection title", onAddSubsection, true)}
+			<form class="flex items-center gap-2 px-2 py-1" onsubmit={addSubsection}>
+				<input
+					type="text"
+					required
+					disabled={saving}
+					bind:value={subsectionTitle}
+					aria-label={"Subsection title in " + section.title}
+					placeholder="Subsection title"
+					class="min-w-0 flex-1 rounded-lg border border-border bg-input p-2 text-sm"
+				/>
+				<AddButton
+					compact
+					label={"Add subsection to " + section.title}
+					disabled={saving || !subsectionTitle.trim()}
+				/>
+				<button
+					type="button"
+					disabled={saving}
+					onclick={() => {
+						addingChild = false;
+						subsectionTitle = "";
+					}}
+				>
+					Cancel
+				</button>
+			</form>
 		{/if}
 		<!-- Todo zone: type "sort" keeps todo drags out of the section-stack
 		     zone (type "section") and vice versa. consider feeds the mid-drag
@@ -252,7 +252,6 @@
 				/>
 			{/each}
 		</ul>
-		{#if onAddTodo}{@render composer("Add todo", onAddTodo)}{/if}
 		{@render children?.()}
 	{/if}
 </section>

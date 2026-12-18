@@ -49,6 +49,7 @@ interface BackendOptions {
 	failUpdate?: boolean;
 	/** When true, every CreateSection fails with a duplicate-title error. */
 	failCreateSection?: boolean;
+	failCreateTodo?: boolean;
 }
 
 /**
@@ -110,6 +111,8 @@ function createBackend(options: BackendOptions = {}) {
 				return { data: { createSection: section } };
 			}
 			case "CreateTodo": {
+				if (options.failCreateTodo)
+					return { errors: [{ message: "Save failed" }] };
 				const todo: Todo = {
 					id: `t-${++todoSeq}`,
 					sectionId: String(variables.sectionId),
@@ -491,4 +494,27 @@ it("renames inline on Enter or blur, cancels Escape and blanks, and keeps the pr
 	);
 	expect(getByRole("heading", { name: "Math" })).toBeTruthy();
 	expect(requests()).toHaveLength(3);
+});
+
+it("keeps the top todo draft and destination if saving fails", async () => {
+	const { container, getByLabelText } = await renderBoard(
+		createBackend({ failCreateTodo: true })
+	);
+	const title = getByLabelText("Title") as HTMLInputElement;
+	const section = getByLabelText("Section") as HTMLSelectElement;
+	const date = within(title.closest("form")!).getByLabelText(
+		"Due date and time"
+	) as HTMLInputElement;
+	await fireEvent.input(title, { target: { value: "Keep it" } });
+	await fireEvent.change(section, { target: { value: "sec-a" } });
+	await fireEvent.input(date, { target: { value: "2026-12-22T12:00" } });
+	await fireEvent.click(getByLabelText("Add"));
+	await waitFor(() =>
+		expect(within(container).getByRole("alert").textContent).toContain(
+			"Save failed"
+		)
+	);
+	expect(title.value).toBe("Keep it");
+	expect(section.value).toBe("sec-a");
+	expect(date.value).toBe("2026-12-22T12:00");
 });

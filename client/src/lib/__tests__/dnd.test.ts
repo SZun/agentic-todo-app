@@ -204,10 +204,20 @@ it("nests child lists, allows creation within paths and reorders siblings indepe
 	expect(nested?.textContent).toContain("Plan");
 	expect(getAllByRole("button", { name: /Add subsection in/ })).toHaveLength(4);
 	const create = vi.spyOn(store, "createTodo").mockResolvedValue();
-	const input = nested!.querySelector("input[type=text]")!;
+	expect(container.querySelectorAll(".sec form")).toHaveLength(0);
+	const input = container.querySelector('input[aria-label="Title"]')!;
+	await fireEvent.change(
+		container.querySelector('select[aria-label="Section"]')!,
+		{ target: { value: "child" } }
+	);
 	await fireEvent.input(input, { target: { value: "Review" } });
 	await fireEvent.submit(input.closest("form")!);
-	expect(create).toHaveBeenCalledWith("child", "Review");
+	expect(create).toHaveBeenCalledWith(
+		"child",
+		"Review",
+		Priority.Low,
+		undefined
+	);
 	dispatchFinalize(nested!.parentElement!, [second, child], "droppedIntoZone");
 	expect(reorderSections).toHaveBeenCalledWith(["second", "child"], "sec-a");
 	const { todoZones } = zones(container);
@@ -258,10 +268,14 @@ it("shows module destinations and lets a path add modules but not a fourth level
 	dispatchFinalize(module.parentElement!, [b, a], "droppedIntoZone");
 	expect(reorderSections).toHaveBeenCalledWith(["b", "a"], "path");
 	const todo = vi.spyOn(store, "createTodo").mockResolvedValue();
-	const lesson = module.querySelector("input[type=text]")!;
+	expect(module.querySelector("form")).toBeNull();
+	const lesson = getByRole("textbox", { name: "Title" });
+	await fireEvent.change(getByRole("combobox", { name: "Section" }), {
+		target: { value: "a" },
+	});
 	await fireEvent.input(lesson, { target: { value: "Lesson 1" } });
 	await fireEvent.submit(lesson.closest("form")!);
-	expect(todo).toHaveBeenCalledWith("a", "Lesson 1");
+	expect(todo).toHaveBeenCalledWith("a", "Lesson 1", Priority.Low, undefined);
 });
 
 it("uses a white plus for each add action and renames nested cards by id", async () => {
@@ -288,10 +302,13 @@ it("uses a white plus for each add action and renames nested cards by id", async
 		"Add",
 		"Add subsection in SIROS",
 		"Add subsection to SIROS",
-		"Add todo to Math",
 	]) {
 		const button = getByRole("button", { name: label });
 		expect(button.classList.contains("plus")).toBe(true);
+		expect(button.classList.contains("compact")).toBe(label !== "Add");
+		expect(button.querySelector("svg")?.getAttribute("width")).toBe(
+			label === "Add" ? "16" : "14"
+		);
 		expect(button.querySelector('svg[stroke="#fff"]')).toBeTruthy();
 	}
 });

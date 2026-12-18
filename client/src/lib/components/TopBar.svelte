@@ -20,11 +20,12 @@
 			sectionId: string;
 			priority: Priority;
 			dueDate: string | null;
-		}) => void;
-		onCreateSection?: (payload: { title: string }) => void;
+		}) => void | Promise<void>;
+		onCreateSection?: (payload: { title: string }) => void | Promise<void>;
 		onModeChange?: (mode: Mode) => void;
 	} = $props();
 
+	let saving = $state(false);
 	let title = $state("");
 	let priority = $state<Priority>(Priority.Low);
 	let dueDate = $state("");
@@ -34,7 +35,9 @@
 		sections.find((section) => section.id === sectionId)
 	);
 	const canSubmit = $derived(
-		title.trim().length > 0 && (mode === "section" || destination !== undefined)
+		!saving &&
+			title.trim().length > 0 &&
+			(mode === "section" || destination !== undefined)
 	);
 
 	// Mockup v11: the priority dropdown itself carries the pastel wash
@@ -55,21 +58,28 @@
 				: "border-priority-low"
 	);
 
-	function handleSubmit(event: SubmitEvent) {
+	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		if (!canSubmit) return;
-		if (mode === "todo") {
-			onCreateTodo?.({
-				title: title.trim(),
-				sectionId,
-				priority,
-				dueDate: dueDate ? toUtcIso(dueDate) : null,
-			});
-		} else {
-			onCreateSection?.({ title: title.trim() });
+		saving = true;
+		try {
+			if (mode === "todo") {
+				await onCreateTodo?.({
+					title: title.trim(),
+					sectionId,
+					priority,
+					dueDate: dueDate ? toUtcIso(dueDate) : null,
+				});
+			} else {
+				await onCreateSection?.({ title: title.trim() });
+			}
+			title = "";
+			dueDate = "";
+		} catch {
+			// The store reports the error through the board toast.
+		} finally {
+			saving = false;
 		}
-		title = "";
-		dueDate = "";
 	}
 </script>
 
@@ -80,6 +90,7 @@
 <form class="topbar" onsubmit={handleSubmit}>
 	<div class="row1">
 		<select
+			disabled={saving}
 			aria-label="Mode"
 			value={mode}
 			onchange={(event) =>
@@ -92,6 +103,7 @@
 			<option value="todo">Todo</option>
 		</select>
 		<input
+			disabled={saving}
 			type="text"
 			placeholder={mode === "todo" ? "Add a todo…" : "New section…"}
 			aria-label="Title"
@@ -102,6 +114,7 @@
 	<div class="row2">
 		{#if mode === "todo"}
 			<select
+				disabled={saving}
 				aria-label="Section"
 				bind:value={sectionId}
 				class="dd dd-narrow bg-input border-border"
@@ -112,6 +125,7 @@
 				{/each}
 			</select>
 			<select
+				disabled={saving}
 				aria-label="Priority"
 				bind:value={priority}
 				class={`dd dd-prio ${pillClass} ${borderClass}`}
@@ -121,6 +135,7 @@
 				<option value={Priority.High}>High</option>
 			</select>
 			<input
+				disabled={saving}
 				type="datetime-local"
 				aria-label="Due date and time"
 				bind:value={dueDate}
