@@ -91,14 +91,21 @@ class TodoMutation:
     ) -> Todo:
         uid = get_user_id()
         async with async_session() as session:
-            # Legacy callers may supply standalone UUIDs. Existing destinations
-            # must belong to the caller and stay locked through insertion.
-            owner = await session.scalar(
-                select(SectionModel.user_id)
-                .where(SectionModel.id == section_id)
-                .with_for_update()
+            # Legacy callers can use standalone UUIDs. Check existence in the
+            # statement snapshot as well as locking the row: a concurrent
+            # deletion can make the locking read return no row after waiting.
+            destination = select(SectionModel.user_id).where(
+                SectionModel.id == section_id
             )
-            if owner is not None and owner != uid:
+            existed, owner = (
+                await session.execute(
+                    select(
+                        destination.exists(),
+                        destination.with_for_update().scalar_subquery(),
+                    )
+                )
+            ).one()
+            if existed and owner != uid:
                 raise ValueError("Section not found")
             current_max = await session.scalar(
                 select(func.max(TodoModel.order)).where(
