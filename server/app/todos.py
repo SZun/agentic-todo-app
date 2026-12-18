@@ -58,9 +58,7 @@ class TodoQuery:
     async def todos(section_id: uuid.UUID | None = None) -> list[Todo]:
         uid = get_user_id()
         stmt = (
-            select(TodoModel)
-            .where(TodoModel.user_id == uid)
-            .order_by(TodoModel.order)
+            select(TodoModel).where(TodoModel.user_id == uid).order_by(TodoModel.order)
         )
         if section_id is not None:
             stmt = stmt.where(TodoModel.section_id == section_id)
@@ -94,9 +92,11 @@ class TodoMutation:
         async with async_session() as session:
             # Legacy callers may supply standalone UUIDs. Existing destinations
             # must belong to the caller and stay locked through insertion.
-            owner = await session.scalar(select(SectionModel.user_id).where(
-                SectionModel.id == section_id
-            ).with_for_update())
+            owner = await session.scalar(
+                select(SectionModel.user_id)
+                .where(SectionModel.id == section_id)
+                .with_for_update()
+            )
             if owner is not None and owner != uid:
                 raise ValueError("Section not found")
             current_max = await session.scalar(
@@ -171,10 +171,14 @@ class TodoMutation:
 
         async with async_session() as session:
             owned_todos = (
-                await session.execute(
-                    select(TodoModel).where(TodoModel.user_id == uid)
+                (
+                    await session.execute(
+                        select(TodoModel).where(TodoModel.user_id == uid)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             owned_ids = {row.id for row in owned_todos}
             check_exact_set(
                 [move.id for move in moves],
@@ -183,14 +187,19 @@ class TodoMutation:
                 noun="todo",
             )
 
-            owned_sections = {
-                row.id
-                for row in (
-                    await session.execute(
-                        select(SectionModel).where(SectionModel.user_id == uid)
+            # Lock destinations until commit so deletion cannot orphan a move.
+            # Take parent locks first to match the cascade's lock order.
+            owned_sections = set(
+                await session.scalars(
+                    select(SectionModel.id)
+                    .where(
+                        SectionModel.user_id == uid,
+                        SectionModel.id.in_({move.section_id for move in moves}),
                     )
-                ).scalars().all()
-            }
+                    .order_by(SectionModel.parent_id.nulls_first(), SectionModel.id)
+                    .with_for_update(read=True)
+                )
+            )
             for move in moves:
                 if move.section_id not in owned_sections:
                     raise ValueError(f"Section {move.section_id} not found")
@@ -212,12 +221,16 @@ class TodoMutation:
             await session.commit()
 
             rows = (
-                await session.execute(
-                    select(TodoModel)
-                    .where(TodoModel.user_id == uid)
-                    .order_by(TodoModel.order)
+                (
+                    await session.execute(
+                        select(TodoModel)
+                        .where(TodoModel.user_id == uid)
+                        .order_by(TodoModel.order)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
         return [_to_graphql(row) for row in rows]
 
     @strawberry.mutation

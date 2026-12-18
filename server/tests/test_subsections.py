@@ -99,3 +99,36 @@ async def test_migration_twice(db):
         assert (
             await conn.execute(text("SELECT parent_id FROM sections"))
         ).scalar_one() is None
+
+
+async def test_move_waits_for_deleting_destination(db):
+    import asyncio
+
+    root = (await create("A"))["id"]
+    child = (await create("B", root))["id"]
+    todo = (await run(f'createTodo(sectionId:"{root}",title:"Stay") {{id}}'))["id"]
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("DELETE FROM sections WHERE id=:id"), {"id": uuid.UUID(child)}
+        )
+        move = asyncio.create_task(
+            SCHEMA.execute(
+                "mutation { moveTodos(moves:["
+                f'{{id:"{todo}",sectionId:"{child}",position:1}}'
+                "]) {id} }"
+            )
+        )
+        for _ in range(100):
+            if move.done() or await conn.scalar(
+                text(
+                    "SELECT EXISTS(SELECT FROM pg_stat_activity "
+                    "WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+                )
+            ):
+                break
+            await asyncio.sleep(0.01)
+    result = await move
+    assert result.errors and "not found" in result.errors[0].message
+    assert (await SCHEMA.execute("{todos{sectionId}}")).data == {
+        "todos": [{"sectionId": root}]
+    }
