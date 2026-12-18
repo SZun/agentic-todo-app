@@ -15,6 +15,7 @@
 	let {
 		children,
 		initiallyCollapsed = false,
+		onCollapsedChange,
 		onRename,
 		onAddTodo,
 		onAddSubsection,
@@ -29,6 +30,7 @@
 	}: {
 		children?: Snippet;
 		initiallyCollapsed?: boolean;
+		onCollapsedChange?: (value: boolean) => void;
 		onRename?: (title: string) => Promise<void>;
 		onAddTodo?: (title: string) => Promise<void>;
 		onAddSubsection?: (title: string) => Promise<void>;
@@ -65,6 +67,9 @@
 
 	let addingChild = $state(false);
 	let collapsed = $state(untrack(() => initiallyCollapsed));
+	$effect(() => {
+		onCollapsedChange?.(collapsed);
+	});
 
 	// The zone needs its own reactive item list: svelte-dnd-action's consider
 	// events reorder it mid-drag and its finalize payload is built from what we

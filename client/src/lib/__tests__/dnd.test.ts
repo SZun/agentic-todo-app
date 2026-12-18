@@ -295,3 +295,33 @@ it("uses a white plus for each add action and renames nested cards by id", async
 		expect(button.querySelector('svg[stroke="#fff"]')).toBeTruthy();
 	}
 });
+
+it("restores mixed open and closed cards after toggling either ancestor", async () => {
+	const path = { id: "path", parentId: "sec-a", title: "Path", order: 1 };
+	const empty = { id: "empty", parentId: "path", title: "Empty", order: 1 };
+	const full = { id: "sec-b", parentId: "path", title: "Full", order: 2 };
+	const { getByRole, queryByText } = await renderDndBoard([
+		sections[0],
+		path,
+		empty,
+		full,
+	]);
+	const toggle = (name: string) =>
+		getByRole("heading", { name }).parentElement!.querySelector(".sec-chev")!;
+	const click = (name: string) => fireEvent.click(toggle(name));
+	await click("Empty");
+	await click("Full");
+	expect(queryByText("Walk the dog")).toBeTruthy();
+	await click("Path");
+	expect(queryByText("Walk the dog")).toBeNull();
+	await click("Path");
+	expect(toggle("Empty").getAttribute("aria-expanded")).toBe("false");
+	expect(toggle("Full").getAttribute("aria-expanded")).toBe("true");
+	await click("Path");
+	await click("Work");
+	await click("Work");
+	expect(toggle("Path").getAttribute("aria-expanded")).toBe("false");
+	await click("Path");
+	expect(toggle("Empty").getAttribute("aria-expanded")).toBe("false");
+	expect(queryByText("Walk the dog")).toBeTruthy();
+});

@@ -76,6 +76,9 @@
 		store.deleteTodo(todo.id).catch(() => {});
 	}
 
+	// Closing an ancestor unmounts its children. Remember each card's last
+	// state for the next mount, independent of its position in the stack.
+	const collapsedById = new Map<string, boolean>();
 	type BoardSection = SectionsQuery["sections"][number];
 	const sections = $derived(
 		store.sections.map((s) => ({ ...s, parentId: s.parentId ?? null }))
@@ -160,8 +163,9 @@
 	{#snippet card(section: BoardSection)}
 		<SectionCard
 			{section}
-			initiallyCollapsed={!canNest(section) &&
-				!!store.todosBySection[section.id]?.length}
+			initiallyCollapsed={collapsedById.get(section.id) ??
+				(!canNest(section) && !!store.todosBySection[section.id]?.length)}
+			onCollapsedChange={(value) => collapsedById.set(section.id, value)}
 			todos={store.todosBySection[section.id] ?? []}
 			onRename={(title) => store.renameSection(section.id, title)}
 			onDeleteSection={() => handleDeleteSection(section)}
