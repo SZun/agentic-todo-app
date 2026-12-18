@@ -198,11 +198,11 @@ describe("TodoBoard drag & drop wiring", () => {
 it("nests child lists, allows creation within paths and reorders siblings independently", async () => {
 	const child = { id: "child", title: "Plan", order: 1, parentId: "sec-a" };
 	const second = { ...child, id: "second", title: "Notes", order: 2 };
-	const { container, store, reorderSections, moveTodos, getAllByText } =
+	const { container, store, reorderSections, moveTodos, getAllByRole } =
 		await renderDndBoard([...sections, child, second]);
 	const nested = container.querySelector(".sec .sec");
 	expect(nested?.textContent).toContain("Plan");
-	expect(getAllByText(/Add subsection/)).toHaveLength(4);
+	expect(getAllByRole("button", { name: /Add subsection in/ })).toHaveLength(4);
 	const create = vi.spyOn(store, "createTodo").mockResolvedValue();
 	const input = nested!.querySelector("input[type=text]")!;
 	await fireEvent.input(input, { target: { value: "Review" } });
@@ -218,7 +218,9 @@ it("nests child lists, allows creation within paths and reorders siblings indepe
 		expect.arrayContaining([{ id: "t1", sectionId: "child", position: 1 }])
 	);
 	const add = vi.spyOn(store, "createSection").mockResolvedValue();
-	await fireEvent.click(getAllByText(/Add subsection/)[0]);
+	await fireEvent.click(
+		getAllByRole("button", { name: /Add subsection in/ })[0]
+	);
 	const title = container.querySelector(
 		'input[placeholder="Subsection title"]'
 	)!;
@@ -237,12 +239,14 @@ it("shows module destinations and lets a path add modules but not a fourth level
 	expect(getByRole("option", { name: "Work / SIROS / Math" })).toBeTruthy();
 	const module = container.querySelector(".sec .sec .sec")!;
 	expect(module.textContent).toContain("Math");
-	expect(module.textContent).not.toContain("Add subsection");
+	expect(
+		module.querySelector('button[aria-label^="Add subsection"]')
+	).toBeNull();
 	const add = vi.spyOn(store, "createSection").mockResolvedValue();
 	const pathCard = container.querySelector(".sec .sec")!;
 	await fireEvent.click(
 		Array.from(pathCard.querySelectorAll("button")).find((button) =>
-			button.textContent.includes("Add subsection")
+			button.getAttribute("aria-label")?.includes("Add subsection")
 		)!
 	);
 	const title = pathCard.querySelector(
@@ -258,4 +262,36 @@ it("shows module destinations and lets a path add modules but not a fourth level
 	await fireEvent.input(lesson, { target: { value: "Lesson 1" } });
 	await fireEvent.submit(lesson.closest("form")!);
 	expect(todo).toHaveBeenCalledWith("a", "Lesson 1");
+});
+
+it("uses a white plus for each add action and renames nested cards by id", async () => {
+	const path = { id: "path", parentId: "sec-a", title: "SIROS", order: 1 };
+	const module = { id: "module", parentId: "path", title: "Math", order: 1 };
+	const { getByRole, getByLabelText, store } = await renderDndBoard([
+		...sections,
+		path,
+		module,
+	]);
+	const rename = vi.spyOn(store, "renameSection").mockResolvedValue();
+	for (const section of [path, module]) {
+		await fireEvent.click(
+			getByRole("button", { name: "Rename " + section.title })
+		);
+		const input = getByLabelText("Section title");
+		await fireEvent.input(input, { target: { value: "New " + section.title } });
+		await fireEvent.keyDown(input, { key: "Enter" });
+		expect(rename).toHaveBeenCalledWith(section.id, "New " + section.title);
+	}
+	const toggle = getByRole("button", { name: "Add subsection in SIROS" });
+	await fireEvent.click(toggle);
+	for (const label of [
+		"Add",
+		"Add subsection in SIROS",
+		"Add subsection to SIROS",
+		"Add todo to Math",
+	]) {
+		const button = getByRole("button", { name: label });
+		expect(button.classList.contains("plus")).toBe(true);
+		expect(button.querySelector('svg[stroke="#fff"]')).toBeTruthy();
+	}
 });

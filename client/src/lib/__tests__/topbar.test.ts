@@ -203,7 +203,7 @@ describe("TopBar (todo mode)", () => {
 	// and disabled must not wash.
 	it("Add button deepens the accent token on hover", () => {
 		const css = readFileSync(
-			resolve(process.cwd(), "src/lib/components/TopBar.svelte"),
+			resolve(process.cwd(), "src/lib/components/AddButton.svelte"),
 			"utf8"
 		);
 		expect(css).toContain(".plus:not(:disabled):hover");

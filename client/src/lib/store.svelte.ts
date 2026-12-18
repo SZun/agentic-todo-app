@@ -49,6 +49,7 @@ export interface TodoStore {
 		order?: number,
 		parentId?: string
 	): Promise<void>;
+	renameSection(id: string, title: string): Promise<void>;
 	deleteSection(id: string): Promise<void>;
 	createTodo(
 		sectionId: string,
@@ -117,6 +118,17 @@ const TODOS_QUERY = gql`
 const CREATE_SECTION_MUTATION = gql`
 	mutation CreateSection($title: String!, $order: Int, $parentId: UUID) {
 		createSection(title: $title, order: $order, parentId: $parentId) {
+			id
+			parentId
+			title
+			order
+		}
+	}
+`;
+
+const RENAME_SECTION_MUTATION = gql`
+	mutation RenameSection($id: UUID!, $title: String!) {
+		renameSection(id: $id, title: $title) {
 			id
 			parentId
 			title
@@ -383,6 +395,9 @@ export function createTodoStore(client: ApolloClient): TodoStore {
 			if (parentId) variables.parentId = parentId;
 			if (order !== undefined) variables.order = order;
 			await mutateAndRefresh(CREATE_SECTION_MUTATION, variables);
+		},
+		async renameSection(id: string, title: string) {
+			await mutateAndRefresh(RENAME_SECTION_MUTATION, { id, title });
 		},
 		async deleteSection(id: string) {
 			await mutateAndRefresh(DELETE_SECTION_MUTATION, { id });

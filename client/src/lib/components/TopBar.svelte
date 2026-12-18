@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AddButton from "./AddButton.svelte";
 	import { Priority, type SectionsQuery } from "../graphql/generated";
 	import { toUtcIso } from "../datetime";
 
@@ -126,20 +127,7 @@
 				class="date bg-input border-border"
 			/>
 		{/if}
-		<button type="submit" aria-label="Add" disabled={!canSubmit} class="plus">
-			<svg
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="#fff"
-				stroke-width="2.5"
-				stroke-linecap="round"
-				aria-hidden="true"
-			>
-				<path d="M12 5v14M5 12h14" />
-			</svg>
-		</button>
+		<AddButton label="Add" disabled={!canSubmit} />
 	</div>
 	{#if mode === "todo" && destination?.parentId}
 		<output class="text-xs text-meta wrap-anywhere">{destination.title}</output>
@@ -260,37 +248,7 @@
 		border-color: var(--color-border-hover);
 	}
 
-	.plus {
-		width: 36px;
-		height: 36px;
-		border-radius: 50%;
-		background-color: var(--color-accent);
-		border: none;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-		box-shadow: var(--shadow-fab);
-		cursor: pointer;
-		transition: background-color 120ms ease;
-	}
-
-	/* Apex element: deepened accent on hover (disabled never washes). */
-	.plus:not(:disabled):hover {
-		background-color: var(--color-accent-hover);
-	}
-
-	.plus:not(:disabled):active {
-		filter: brightness(0.95);
-	}
-
-	.plus:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
-
 	@media (prefers-reduced-motion: reduce) {
-		.plus,
 		.inp,
 		.dd,
 		.date {
@@ -300,8 +258,7 @@
 
 	.inp:focus-visible,
 	.dd:focus-visible,
-	.date:focus-visible,
-	.plus:focus-visible {
+	.date:focus-visible {
 		outline: 2px solid var(--color-accent);
 		outline-offset: 2px;
 	}

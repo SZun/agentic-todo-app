@@ -88,6 +88,13 @@ function createBackend(options: BackendOptions = {}) {
 				return { data: { sections: [...sections] } };
 			case "Todos":
 				return { data: { todos: [...todos] } };
+			case "RenameSection": {
+				if (variables.title === "Taken")
+					return { errors: [{ message: "Section already exists" }] };
+				const i = sections.findIndex((s) => s.id === variables.id);
+				sections[i] = { ...sections[i], title: String(variables.title) };
+				return { data: { renameSection: sections[i] } };
+			}
 			case "CreateSection": {
 				if (options.failCreateSection)
 					return { errors: [{ message: 'Section "Work" already exists' }] };
@@ -447,4 +454,41 @@ describe("TodoBoard toast dismiss hover", () => {
 		expect(src).toContain("transition-colors");
 		expect(src).toContain("motion-reduce:transition-none");
 	});
+});
+
+it("renames inline on Enter or blur, cancels Escape and blanks, and keeps the previous title on error", async () => {
+	const backend = createBackend();
+	const { container, getByRole, getByLabelText } = await renderBoard(backend);
+	async function edit(name: string, title: string, key: string) {
+		await fireEvent.click(getByRole("button", { name: "Rename " + name }));
+		const editor = getByLabelText("Section title");
+		expect(document.activeElement).toBe(editor);
+		await fireEvent.input(editor, { target: { value: title } });
+		if (key === "blur") await fireEvent.blur(editor);
+		else await fireEvent.keyDown(editor, { key });
+	}
+	const requests = () =>
+		backend.requests.filter((r) => r.operationName === "RenameSection");
+	await edit("Work", "Draft", "Escape");
+	await edit("Work", "  ", "blur");
+	expect(requests()).toHaveLength(0);
+	await edit("Work", "  Studies  ", "Enter");
+	await waitFor(() =>
+		expect(getByRole("heading", { name: "Studies" })).toBeTruthy()
+	);
+	expect(requests().map((r) => r.variables)).toEqual([
+		{ id: "sec-a", title: "Studies" },
+	]);
+	await edit("Studies", "Math", "blur");
+	await waitFor(() =>
+		expect(getByRole("heading", { name: "Math" })).toBeTruthy()
+	);
+	await edit("Math", "Taken", "Enter");
+	await waitFor(() =>
+		expect(within(container).getByRole("alert").textContent).toContain(
+			"already exists"
+		)
+	);
+	expect(getByRole("heading", { name: "Math" })).toBeTruthy();
+	expect(requests()).toHaveLength(3);
 });

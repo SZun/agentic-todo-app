@@ -106,3 +106,12 @@ mutation ReorderSections($sectionIds: [UUID!]!, $parentId: UUID) {
 		order
 	}
 }
+
+mutation RenameSection($id: UUID!, $title: String!) {
+	renameSection(id: $id, title: $title) {
+		id
+		parentId
+		title
+		order
+	}
+}

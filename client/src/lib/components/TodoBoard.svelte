@@ -163,6 +163,7 @@
 			initiallyCollapsed={!canNest(section) &&
 				!!store.todosBySection[section.id]?.length}
 			todos={store.todosBySection[section.id] ?? []}
+			onRename={(title) => store.renameSection(section.id, title)}
 			onDeleteSection={() => handleDeleteSection(section)}
 			onToggleTodo={handleToggleTodo}
 			onDeleteTodo={handleDeleteTodo}

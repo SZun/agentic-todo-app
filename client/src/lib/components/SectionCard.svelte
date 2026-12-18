@@ -6,6 +6,7 @@
 		type TodosQuery,
 	} from "../graphql/generated";
 	import { untrack, type Snippet } from "svelte";
+	import AddButton from "./AddButton.svelte";
 	import TodoRow from "./TodoRow.svelte";
 
 	type Section = SectionsQuery["sections"][number];
@@ -14,6 +15,7 @@
 	let {
 		children,
 		initiallyCollapsed = false,
+		onRename,
 		onAddTodo,
 		onAddSubsection,
 		section,
@@ -27,6 +29,7 @@
 	}: {
 		children?: Snippet;
 		initiallyCollapsed?: boolean;
+		onRename?: (title: string) => Promise<void>;
 		onAddTodo?: (title: string) => Promise<void>;
 		onAddSubsection?: (title: string) => Promise<void>;
 		section: Section;
@@ -43,6 +46,22 @@
 		/** Fires when the header grip is pressed (pointer-drag lifecycle). */
 		onDragSection?: () => void;
 	} = $props();
+
+	let editing = $state(false);
+	let draft = $state("");
+	function focusTitle(input: HTMLInputElement) {
+		input.focus();
+		input.select();
+	}
+	function commit() {
+		if (!editing) return;
+		editing = false;
+		const title = draft.trim();
+		if (title && title !== section.title)
+			onRename?.(title).catch(() => {
+				/* Store displays the error and retains the existing title. */
+			});
+	}
 
 	let addingChild = $state(false);
 	let collapsed = $state(untrack(() => initiallyCollapsed));
@@ -102,15 +121,9 @@
 			placeholder={label}
 			class="min-w-0 flex-1 rounded-lg border border-border bg-input p-2 text-sm"
 		/>
-		<button
-			type="submit"
-			aria-label={child
-				? "Add subsection to " + section.title
-				: "Add todo to " + section.title}
-			class="rounded-lg p-2 text-sm hover:bg-wash"
-		>
-			Add
-		</button>
+		<AddButton
+			label={(child ? "Add subsection to " : "Add todo to ") + section.title}
+		/>
 		{#if child}<button type="button" onclick={() => (addingChild = false)}>
 				Cancel
 			</button>{/if}
@@ -142,19 +155,52 @@
 		>
 			<span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
 		</button>
-		<h2 class="sec-title">{section.title}</h2>
+		{#if editing}
+			<input
+				class="sec-title min-w-0 rounded-lg border border-border bg-input p-1"
+				type="text"
+				aria-label="Section title"
+				bind:value={draft}
+				use:focusTitle
+				onblur={commit}
+				onkeydown={(event) => {
+					if (event.isComposing) return;
+					if (event.key === "Enter") {
+						event.preventDefault();
+						commit();
+					}
+					if (event.key === "Escape") {
+						event.preventDefault();
+						editing = false;
+					}
+				}}
+			/>
+		{:else}
+			<h2 class="sec-title" aria-label={section.title}>
+				{#if onRename}
+					<button
+						type="button"
+						class="w-full cursor-text text-left hover:underline"
+						aria-label={"Rename " + section.title}
+						onclick={() => {
+							draft = section.title;
+							editing = true;
+						}}
+					>
+						{section.title}
+					</button>
+				{:else}{section.title}{/if}
+			</h2>
+		{/if}
 		{#if onAddSubsection}
-			<button
-				type="button"
-				class="add-subsection ml-auto shrink-0 rounded-md p-1 text-xs hover:bg-wash-strong"
-				aria-expanded={addingChild && !collapsed}
+			<AddButton
+				label={"Add subsection in " + section.title}
+				expanded={addingChild && !collapsed}
 				onclick={() => {
 					addingChild = collapsed || !addingChild;
 					collapsed = false;
 				}}
-			>
-				＋ Add subsection
-			</button>
+			/>
 		{/if}
 		<!-- Section-delete affordance stays danger-red like the todo-row trash
 		     (user-requested; deviation from the muted mockup). Section reorder
@@ -201,7 +247,7 @@
 				/>
 			{/each}
 		</ul>
-		{#if onAddTodo}{@render composer("＋ Add todo", onAddTodo)}{/if}
+		{#if onAddTodo}{@render composer("Add todo", onAddTodo)}{/if}
 		{@render children?.()}
 	{/if}
 </section>
@@ -227,18 +273,6 @@
 		padding: 8px;
 		border-radius: 8px;
 		background-color: var(--color-wash);
-	}
-
-	@media (max-width: 480px) {
-		.sec-hd {
-			flex-wrap: wrap;
-			row-gap: 0;
-		}
-		.add-subsection {
-			order: 1;
-			flex-basis: 100%;
-			text-align: right;
-		}
 	}
 
 	/* Drag grip on the section header: same muted monochrome treatment as the
@@ -280,6 +314,7 @@
 	.sec-title {
 		font-size: 15px;
 		font-weight: 600;
+		min-width: 0;
 		overflow-wrap: anywhere;
 		flex: 1;
 	}

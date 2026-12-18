@@ -90,3 +90,11 @@ export type ReorderSectionsMutationVariables = Exact<{
 
 
 export type ReorderSectionsMutation = { reorderSections: Array<{ id: string, parentId: string | null, title: string, order: number }> };
+
+export type RenameSectionMutationVariables = Exact<{
+  id: string;
+  title: string;
+}>;
+
+
+export type RenameSectionMutation = { renameSection: { id: string, parentId: string | null, title: string, order: number } };
