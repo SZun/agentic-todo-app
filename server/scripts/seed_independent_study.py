@@ -12,36 +12,34 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.db import async_session, engine
 from app.models import Section, Todo, User
 
-PATHS = {
-    "SIROS Quant Path": [
-        "Take the SIROS placement quiz",
-        "Foundations: lessons F.01 to F.36",
-        "Module 0, Programming: 24 lessons (test out)",
-        "Module 1, Mathematics: 44 lessons",
-        "Module 2, Markets and finance: 21 lessons",
-        "Module 6, Options and volatility: 18 lessons",
-        "Module 4, Time series and quant methods: 15 lessons",
-        "Module 5, Research methodology: 12 lessons",
-    ],
-    "The Quant Prep": [
-        "Clone the repo, set profile, start daily arithmetic drill",
-        "01 Probability (65 h)",
-        "13 Interview Playbook (32 h)",
-        "02 Statistics and Econometrics (57 h)",
-        "03 Linear Algebra and Optimization (40 h)",
-        "04 Stochastic Calculus (36 h)",
-        "05 Derivatives and Volatility (66 h)",
-        "06 Fixed Income and Asset Classes (114 h)",
-        "07 Market Microstructure (41 h)",
-        "08 Market Making (44 h)",
-        "09 Alpha Research and Portfolio (57 h)",
-        "10 Machine Learning for Finance (38 h)",
-        "11 Risk and Trading (70 h)",
-        "12 Quant Development (86 h)",
-        "14 Firms: guides for target firms only",
-        "16 Trading and Investing (223.5 h)",
-    ],
-}
+MODULES = [
+    ("Foundations", 36),
+    ("Module 0, Programming", 24),
+    ("Module 1, Mathematics", 44),
+    ("Module 2, Markets and finance", 21),
+    ("Module 6, Options and volatility", 18),
+    ("Module 4, Time series and quant methods", 15),
+    ("Module 5, Research methodology", 12),
+]
+
+QUANT_PREP = [
+    "Clone the repo, set profile, start daily arithmetic drill",
+    "01 Probability (65 h)",
+    "13 Interview Playbook (32 h)",
+    "02 Statistics and Econometrics (57 h)",
+    "03 Linear Algebra and Optimization (40 h)",
+    "04 Stochastic Calculus (36 h)",
+    "05 Derivatives and Volatility (66 h)",
+    "06 Fixed Income and Asset Classes (114 h)",
+    "07 Market Microstructure (41 h)",
+    "08 Market Making (44 h)",
+    "09 Alpha Research and Portfolio (57 h)",
+    "10 Machine Learning for Finance (38 h)",
+    "11 Risk and Trading (70 h)",
+    "12 Quant Development (86 h)",
+    "14 Firms: guides for target firms only",
+    "16 Trading and Investing (223.5 h)",
+]
 
 
 async def seed(login: str) -> None:
@@ -71,9 +69,7 @@ async def seed(login: str) -> None:
             await session.flush()
             return new
 
-        root = await section("Independent Study")
-        for name, titles in PATHS.items():
-            child = await section(name, root)
+        async def add_todos(child: Section, titles: list[str]) -> None:
             rows = (
                 await session.scalars(
                     select(Todo).where(Todo.user_id == uid, Todo.section_id == child.id)
@@ -87,6 +83,18 @@ async def seed(login: str) -> None:
                     session.add(
                         Todo(user_id=uid, section_id=child.id, title=title, order=order)
                     )
+
+        root = await section("Independent Study")
+        siros = await section("SIROS Quant Path", root)
+        await add_todos(siros, ["Take the SIROS placement quiz"])
+        for name, count in MODULES:
+            module = await section(name, siros)
+            titles = [
+                f"F.{n:02}" if name == "Foundations" else f"Lesson {n}"
+                for n in range(1, count + 1)
+            ]
+            await add_todos(module, titles)
+        await add_todos(await section("The Quant Prep", root), QUANT_PREP)
 
 
 async def main() -> None:

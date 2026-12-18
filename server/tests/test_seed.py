@@ -22,7 +22,7 @@ async def test_study_seed_twice(db):
     await seed("student")
     async with async_session.begin() as session:
         sections = (await session.scalars(select(Section))).all()
-        assert len(sections) == 3
+        assert len(sections) == 10
         (root,) = [s for s in sections if s.parent_id is None]
         assert root.title == "Independent Study"
         children = sorted(
@@ -30,7 +30,7 @@ async def test_study_seed_twice(db):
         )
         assert [s.title for s in children] == ["SIROS Quant Path", "The Quant Prep"]
         rows = (await session.scalars(select(Todo).order_by(Todo.order))).all()
-        assert len(rows) == 24
+        assert len(rows) == 187
         assert all(
             t.user_id == user.id
             and not t.completed
@@ -38,14 +38,36 @@ async def test_study_seed_twice(db):
             and t.due_date is None
             for t in rows
         )
-        for child, count in zip(children, [8, 16], strict=True):
+        for child, count in zip(children, [1, 16], strict=True):
             assert [t.order for t in rows if t.section_id == child.id] == list(
                 range(1, count + 1)
             )
-        rows[0].completed = True
-        saved = rows[0].id
+        assert [t.title for t in rows if t.section_id == children[0].id] == [
+            "Take the SIROS placement quiz"
+        ]
+        modules = sorted(
+            [s for s in sections if s.parent_id == children[0].id],
+            key=lambda s: s.order,
+        )
+        assert [s.title for s in modules] == [
+            "Foundations",
+            "Module 0, Programming",
+            "Module 1, Mathematics",
+            "Module 2, Markets and finance",
+            "Module 6, Options and volatility",
+            "Module 4, Time series and quant methods",
+            "Module 5, Research methodology",
+        ]
+        for module, count in zip(modules, [36, 24, 44, 21, 18, 15, 12], strict=True):
+            lessons = [t for t in rows if t.section_id == module.id]
+            assert [(t.order, t.title) for t in lessons] == [
+                (n, f"F.{n:02}" if module.title == "Foundations" else f"Lesson {n}")
+                for n in range(1, count + 1)
+            ]
+        lessons[0].completed = True
+        saved = lessons[0].id
         await session.delete(rows[-1])
     await seed("student")
     async with async_session() as session:
         assert (await session.get(Todo, saved)).completed
-        assert len((await session.scalars(select(Todo))).all()) == 24
+        assert len((await session.scalars(select(Todo))).all()) == 187
