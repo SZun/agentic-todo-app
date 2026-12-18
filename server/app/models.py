@@ -37,6 +37,9 @@ class Section(Base):
         Uuid(), primary_key=True, server_default=text("gen_random_uuid()")
     )
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False)
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sections.id", ondelete="CASCADE")
+    )
     title: Mapped[str]
     order: Mapped[int]
 

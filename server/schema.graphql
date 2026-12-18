@@ -2,8 +2,8 @@
 scalar DateTime
 
 type Mutation {
-  createSection(title: String!, order: Int = null): Section!
-  reorderSections(sectionIds: [UUID!]!): [Section!]!
+  createSection(title: String!, order: Int = null, parentId: UUID = null): Section!
+  reorderSections(sectionIds: [UUID!]!, parentId: UUID = null): [Section!]!
   deleteSection(id: UUID!): Boolean!
   createTodo(sectionId: UUID!, title: String!, priority: Priority! = LOW, dueDate: DateTime = null): Todo!
   toggleTodoCompleted(id: UUID!): Todo!
@@ -30,6 +30,7 @@ type Section {
   id: UUID!
   title: String!
   order: Int!
+  parentId: UUID
 }
 
 type Todo {

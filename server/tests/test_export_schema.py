@@ -41,3 +41,11 @@ def test_export_schema_pins_datetime_scalar():
     assert "dueDate: DateTime" in sdl
     # No bare ``Date`` type may remain (``\b`` keeps ``DateTime`` out).
     assert not re.search(r": Date\b", sdl)
+
+def test_subsection_surface():
+    from app.export_schema import export_sdl
+
+    sdl = export_sdl().read_text()
+    assert "  parentId: UUID\n" in sdl
+    for name in ("createSection", "reorderSections"):
+        assert "parentId: UUID = null" in next(line for line in sdl.splitlines() if name in line)

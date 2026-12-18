@@ -6,6 +6,8 @@ DDL); a fresh database is provisioned once with this script:
     cd server
     DATABASE_URL=postgresql+asyncpg://... uv run python scripts/init_db.py
 
+Fresh sections include the parent_id foreign key via Base.metadata.
+For existing databases run migrate_add_section_parent.py.
 Idempotent: ``create_all`` skips anything that already exists.
 """
 

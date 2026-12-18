@@ -3,17 +3,19 @@
 Moved from the sections service with every statement filtered by the current
 user (``context.get_user_id``). Validation semantics are unchanged: blank
 titles are rejected, duplicate (trimmed, case-insensitive) titles are
-rejected per user, and a missing ``order`` auto-increment.
+rejected per sibling group, and a missing ``order`` auto-increment.
 """
 
 import uuid
 
 import strawberry
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .context import get_user_id
 from .db import async_session
 from .models import Section as SectionModel
+from .models import Todo
 from .validation import check_exact_set
 
 
@@ -26,10 +28,29 @@ class Section:
     id: uuid.UUID
     title: str
     order: int
+    parent_id: uuid.UUID | None
 
 
 def _to_graphql(model: SectionModel) -> Section:
-    return Section(id=model.id, title=model.title, order=model.order)
+    return Section(
+        id=model.id, title=model.title, order=model.order, parent_id=model.parent_id
+    )
+
+
+async def _validate_parent(
+    session: AsyncSession, uid: uuid.UUID, parent_id: uuid.UUID | None
+) -> None:
+    if parent_id is None:
+        return
+    parent = await session.scalar(
+        select(SectionModel)
+        .where(SectionModel.id == parent_id, SectionModel.user_id == uid)
+        .with_for_update()
+    )
+    if parent is None:
+        raise SectionValidationError("Parent section not found")
+    if parent.parent_id is not None:
+        raise SectionValidationError("A subsection cannot contain another subsection")
 
 
 @strawberry.type
@@ -39,12 +60,16 @@ class SectionQuery:
         uid = get_user_id()
         async with async_session() as session:
             rows = (
-                await session.execute(
-                    select(SectionModel)
-                    .where(SectionModel.user_id == uid)
-                    .order_by(SectionModel.order)
+                (
+                    await session.execute(
+                        select(SectionModel)
+                        .where(SectionModel.user_id == uid)
+                        .order_by(SectionModel.order)
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
         return [_to_graphql(row) for row in rows]
 
     @strawberry.field
@@ -63,55 +88,57 @@ class SectionQuery:
 @strawberry.type
 class SectionMutation:
     @strawberry.mutation
-    async def create_section(title: str, order: int | None = None) -> Section:
+    async def create_section(
+        title: str, order: int | None = None, parent_id: uuid.UUID | None = None
+    ) -> Section:
         trimmed = title.strip()
         if not trimmed:
             raise SectionValidationError("Section title must not be blank")
         uid = get_user_id()
         async with async_session() as session:
+            await _validate_parent(session, uid, parent_id)
             # Duplicate guard: compare trimmed, case-insensitive titles only —
             # storage semantics stay untouched (the raw title is stored as-is).
             # Scoped per user: two users may each have a "School".
             existing = await session.scalar(
                 select(SectionModel).where(
                     SectionModel.user_id == uid,
+                    SectionModel.parent_id == parent_id,
                     func.lower(func.trim(SectionModel.title)) == trimmed.lower(),
                 )
             )
             if existing is not None:
-                raise SectionValidationError(
-                    f'Section "{trimmed}" already exists'
-                )
+                raise SectionValidationError(f'Section "{trimmed}" already exists')
             if order is None:
                 current_max = await session.scalar(
                     select(func.max(SectionModel.order)).where(
-                        SectionModel.user_id == uid
+                        SectionModel.user_id == uid, SectionModel.parent_id == parent_id
                     )
                 )
                 order = (current_max or 0) + 1
-            section = SectionModel(title=title, order=order, user_id=uid)
+            section = SectionModel(
+                title=title, order=order, user_id=uid, parent_id=parent_id
+            )
             session.add(section)
             await session.flush()  # populates id from the server default
             await session.commit()
         return _to_graphql(section)
 
     @strawberry.mutation
-    async def reorder_sections(section_ids: list[uuid.UUID]) -> list[Section]:
-        """Reassign section orders 1..n — exact-set sync, all-or-nothing.
-
-        ``sectionIds`` must list every section owned by the caller exactly
-        once; orders become their list positions (1-based). Any violation
-        raises ``ValueError`` and nothing is written. An empty list with zero
-        sections is a valid no-op.
-        """
+    async def reorder_sections(
+        section_ids: list[uuid.UUID], parent_id: uuid.UUID | None = None
+    ) -> list[Section]:
+        """Number exactly one complete sibling group, starting at one."""
         uid = get_user_id()
-
         async with async_session() as session:
+            await _validate_parent(session, uid, parent_id)
             owned = (
-                await session.execute(
-                    select(SectionModel).where(SectionModel.user_id == uid)
+                await session.scalars(
+                    select(SectionModel).where(
+                        SectionModel.user_id == uid, SectionModel.parent_id == parent_id
+                    )
                 )
-            ).scalars().all()
+            ).all()
             owned_ids = {row.id for row in owned}
             check_exact_set(
                 section_ids,
@@ -125,27 +152,32 @@ class SectionMutation:
                 by_row[sid].order = index + 1
             await session.commit()
 
-            rows = (
-                await session.execute(
-                    select(SectionModel)
-                    .where(SectionModel.user_id == uid)
-                    .order_by(SectionModel.order)
-                )
-            ).scalars().all()
-        return [_to_graphql(row) for row in rows]
+        return [_to_graphql(by_row[sid]) for sid in section_ids]
 
     @strawberry.mutation
     async def delete_section(id: uuid.UUID) -> bool:
         uid = get_user_id()
         async with async_session() as session:
             section = await session.scalar(
-                select(SectionModel).where(
+                select(SectionModel)
+                .where(
                     SectionModel.id == id,
                     SectionModel.user_id == uid,
                 )
+                .with_for_update()
             )
             if section is None:
                 return False
+            children = await session.scalars(
+                select(SectionModel.id)
+                .where(SectionModel.parent_id == id, SectionModel.user_id == uid)
+                .with_for_update()
+            )
+            await session.execute(
+                delete(Todo).where(
+                    Todo.user_id == uid, Todo.section_id.in_([id, *children])
+                )
+            )
             await session.delete(section)
             await session.commit()
         return True
