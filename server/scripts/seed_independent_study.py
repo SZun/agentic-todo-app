@@ -53,11 +53,13 @@ async def seed(login: str) -> None:
 
         async def section(title: str, parent: Section | None = None) -> Section:
             parent_id = parent.id if parent else None
+            # Lock from the root down so deleting a module cannot strand lessons.
             siblings = (
                 await session.scalars(
-                    select(Section).where(
-                        Section.user_id == uid, Section.parent_id == parent_id
-                    )
+                    select(Section)
+                    .where(Section.user_id == uid, Section.parent_id == parent_id)
+                    .order_by(Section.id)
+                    .with_for_update()
                 )
             ).all()
             for row in siblings:

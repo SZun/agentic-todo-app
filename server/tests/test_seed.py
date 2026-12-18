@@ -71,3 +71,46 @@ async def test_study_seed_twice(db):
     async with async_session() as session:
         assert (await session.get(Todo, saved)).completed
         assert len((await session.scalars(select(Todo))).all()) == 187
+
+
+async def test_refill_during_module_deletion(db):
+    import asyncio
+
+    from sqlalchemy import delete, text
+
+    from app.db import engine
+    from scripts.seed_independent_study import seed
+
+    async with async_session.begin() as session:
+        session.add(User(github_id=2, github_login="returning"))
+    await seed("returning")
+    async with async_session.begin() as session:
+        module_id = await session.scalar(
+            select(Section.id).where(Section.title == "Foundations")
+        )
+        await session.execute(delete(Todo).where(Todo.section_id == module_id))
+    async with engine.begin() as conn:
+        await conn.execute(delete(Section).where(Section.id == module_id))
+        refill = asyncio.create_task(seed("returning"))
+        for _ in range(100):
+            if refill.done() or await conn.scalar(
+                text(
+                    "SELECT EXISTS(SELECT FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+                )
+            ):
+                break
+            await asyncio.sleep(0.01)
+    await refill
+    async with async_session() as session:
+        rows = (
+            await session.scalars(
+                select(Todo)
+                .join(Section, Todo.section_id == Section.id)
+                .where(Section.title == "Foundations")
+            )
+        ).all()
+        assert len(rows) == 36
+        assert (
+            await session.scalar(select(Todo).where(Todo.section_id == module_id))
+            is None
+        )
