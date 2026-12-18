@@ -18,7 +18,7 @@ import {
 	InMemoryCache,
 	Observable,
 } from "@apollo/client";
-import { cleanup, render } from "@testing-library/svelte";
+import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import TodoBoard from "../components/TodoBoard.svelte";
 import { Priority } from "../graphql/generated";
@@ -75,13 +75,13 @@ const todos: Todo[] = [
  * optimistic mutators with spies so the exact payload is observable without
  * a live backend.
  */
-async function renderDndBoard() {
+async function renderDndBoard(boardSections = sections) {
 	const link = new ApolloLink(
 		(operation) =>
 			new Observable((observer) => {
 				switch (operation.operationName) {
 					case "Sections":
-						observer.next({ data: { sections } });
+						observer.next({ data: { sections: boardSections } });
 						break;
 					case "Todos":
 						observer.next({ data: { todos } });
@@ -100,7 +100,7 @@ async function renderDndBoard() {
 	store.moveTodos = moveTodos;
 	store.reorderSections = reorderSections;
 	const result = render(TodoBoard, { props: { store } });
-	return { ...result, moveTodos, reorderSections };
+	return { ...result, store, moveTodos, reorderSections };
 }
 
 /** The zone containers, in DOM order: the section stack (app card) and the
@@ -193,4 +193,36 @@ describe("TodoBoard drag & drop wiring", () => {
 		expect(reorderSections).toHaveBeenCalledTimes(1);
 		expect(reorderSections).toHaveBeenCalledWith(["sec-b", "sec-a"]);
 	});
+});
+
+it("nests child lists, limits creation to roots and reorders siblings independently", async () => {
+	const child = { id: "child", title: "Plan", order: 1, parentId: "sec-a" };
+	const second = { ...child, id: "second", title: "Notes", order: 2 };
+	const { container, store, reorderSections, moveTodos, getAllByText } =
+		await renderDndBoard([...sections, child, second]);
+	const nested = container.querySelector(".sec .sec");
+	expect(nested?.textContent).toContain("Plan");
+	expect(getAllByText(/Add subsection/)).toHaveLength(2);
+	const create = vi.spyOn(store, "createTodo").mockResolvedValue();
+	const input = nested!.querySelector("input[type=text]")!;
+	await fireEvent.input(input, { target: { value: "Review" } });
+	await fireEvent.submit(input.closest("form")!);
+	expect(create).toHaveBeenCalledWith("child", "Review");
+	dispatchFinalize(nested!.parentElement!, [second, child], "droppedIntoZone");
+	expect(reorderSections).toHaveBeenCalledWith(["second", "child"], "sec-a");
+	const { todoZones } = zones(container);
+	dispatchFinalize(todoZones[1], [todos[0]], "droppedIntoZone");
+	dispatchFinalize(todoZones[0], [todos[1]], "droppedIntoAnother");
+	await drainMicrotasks();
+	expect(moveTodos).toHaveBeenCalledWith(
+		expect.arrayContaining([{ id: "t1", sectionId: "child", position: 1 }])
+	);
+	const add = vi.spyOn(store, "createSection").mockResolvedValue();
+	await fireEvent.click(getAllByText(/Add subsection/)[0]);
+	const title = container.querySelector(
+		'input[placeholder="Subsection title"]'
+	)!;
+	await fireEvent.input(title, { target: { value: "Next" } });
+	await fireEvent.submit(title.closest("form")!);
+	expect(add).toHaveBeenCalledWith("Next", undefined, "sec-a");
 });

@@ -12,7 +12,12 @@ import SectionCard from "../components/SectionCard.svelte";
 type Section = SectionsQuery["sections"][number];
 type Todo = TodosQuery["todos"][number];
 
-const section: Section = { id: "section-1", title: "Work", order: 0 };
+const section: Section = {
+	parentId: null,
+	id: "section-1",
+	title: "Work",
+	order: 0,
+};
 
 const makeTodo = (overrides: Partial<Todo> = {}): Todo => ({
 	id: "todo-1",

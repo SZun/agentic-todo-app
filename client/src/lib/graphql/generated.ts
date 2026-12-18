@@ -17,10 +17,11 @@ export type TodoMove = {
 export type CreateSectionMutationVariables = Exact<{
   title: string;
   order?: number | null | undefined;
+  parentId?: string | null | undefined;
 }>;
 
 
-export type CreateSectionMutation = { createSection: { id: string, title: string, order: number } };
+export type CreateSectionMutation = { createSection: { id: string, parentId: string | null, title: string, order: number } };
 
 export type DeleteSectionMutationVariables = Exact<{
   id: string;
@@ -32,7 +33,7 @@ export type DeleteSectionMutation = { deleteSection: boolean };
 export type SectionsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SectionsQuery = { sections: Array<{ id: string, title: string, order: number }> };
+export type SectionsQuery = { sections: Array<{ id: string, parentId: string | null, title: string, order: number }> };
 
 export type TodosQueryVariables = Exact<{
   sectionId?: string | null | undefined;
@@ -84,7 +85,8 @@ export type MoveTodosMutation = { moveTodos: Array<{ id: string, sectionId: stri
 
 export type ReorderSectionsMutationVariables = Exact<{
   sectionIds: Array<string> | string;
+  parentId?: string | null | undefined;
 }>;
 
 
-export type ReorderSectionsMutation = { reorderSections: Array<{ id: string, title: string, order: number }> };
+export type ReorderSectionsMutation = { reorderSections: Array<{ id: string, parentId: string | null, title: string, order: number }> };

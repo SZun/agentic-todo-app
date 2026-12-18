@@ -2,9 +2,10 @@
 # NOTE: Sections has NO nested todos — the gateway Section type has no todos field.
 # The store groups todos by sectionId client-side (Sections + Todos queries).
 
-mutation CreateSection($title: String!, $order: Int) {
-	createSection(title: $title, order: $order) {
+mutation CreateSection($title: String!, $order: Int, $parentId: UUID) {
+	createSection(title: $title, order: $order, parentId: $parentId) {
 		id
+		parentId
 		title
 		order
 	}
@@ -17,6 +18,7 @@ mutation DeleteSection($id: UUID!) {
 query Sections {
 	sections {
 		id
+		parentId
 		title
 		order
 	}
@@ -96,9 +98,10 @@ mutation MoveTodos($moves: [TodoMove!]!) {
 	}
 }
 
-mutation ReorderSections($sectionIds: [UUID!]!) {
-	reorderSections(sectionIds: $sectionIds) {
+mutation ReorderSections($sectionIds: [UUID!]!, $parentId: UUID) {
+	reorderSections(sectionIds: $sectionIds, parentId: $parentId) {
 		id
+		parentId
 		title
 		order
 	}

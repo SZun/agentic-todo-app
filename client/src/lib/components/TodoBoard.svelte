@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { dragHandleZone, type DndEvent } from "svelte-dnd-action";
+	import SectionStack from "./SectionStack.svelte";
 	import SectionCard from "./SectionCard.svelte";
 	import TopBar from "./TopBar.svelte";
 	import type { Priority, SectionsQuery } from "../graphql/generated";
@@ -76,29 +76,30 @@
 		store.deleteTodo(todo.id).catch(() => {});
 	}
 
-	// Section-stack zone (type "section") mirrors the store's sections so the
-	// library's consider feedback can reorder the stack mid-drag without
-	// touching the store; re-synced from the store between drags. Typed via the
-	// generated SectionsQuery shape — an anonymous object type, which satisfies
-	// the library's Record<string, any> item constraint (the store's Section
-	// interface lacks an implicit index signature); structurally identical.
-	type StackSection = SectionsQuery["sections"][number];
-	let zoneSections = $state<StackSection[]>(store.sections);
-
-	$effect(() => {
-		zoneSections = store.sections;
+	type BoardSection = SectionsQuery["sections"][number];
+	const sections = $derived(
+		store.sections.map((s) => ({ ...s, parentId: s.parentId ?? null }))
+	);
+	const roots = $derived(sections.filter((s) => !s.parentId));
+	const children = $derived.by(() => {
+		const groups = new Map<string, BoardSection[]>();
+		for (const s of sections)
+			if (s.parentId) {
+				const siblings = groups.get(s.parentId) ?? [];
+				siblings.push(s);
+				groups.set(s.parentId, siblings);
+			}
+		return groups;
 	});
-
-	function handleSectionConsider(e: CustomEvent<DndEvent<StackSection>>) {
-		zoneSections = e.detail.items;
-	}
-
-	function handleSectionFinalize(e: CustomEvent<DndEvent<StackSection>>) {
-		// Exact-set contract: the full ordered id set, new order first.
-		store
-			.reorderSections(e.detail.items.map((section) => section.id))
-			.catch(() => {});
-	}
+	const destinations = $derived(
+		roots.flatMap((root) => [
+			root,
+			...(children.get(root.id) ?? []).map((child) => ({
+				...child,
+				title: root.title + " / " + child.title,
+			})),
+		])
+	);
 
 	// Full-board-sync todo moves: a cross-zone drag finalizes BOTH zones
 	// (pointer: target-then-origin; keyboard: origin-then-target — the library
@@ -144,37 +145,43 @@
      fixed-position, so it renders above the cards regardless of placement. -->
 <div class="flex flex-col gap-3.5">
 	<TopBar
-		sections={store.sections}
+		sections={destinations}
 		{mode}
 		onModeChange={(next) => (mode = next)}
 		onCreateTodo={handleCreateTodo}
 		onCreateSection={handleCreateSection}
 	/>
 
-	<!-- Conditional: the card previously always held TopBar, so it never sat
-	     empty; now that it holds only sections, suppress it when there are
-	     none to avoid an empty padded card after deleting the last section.
-	     The card is also the section-stack drag zone (type "section"): section
-	     cards reorder here via their header grips. -->
-	{#if store.sections.length > 0}
-		<div
-			class="app-card rounded-card border border-(--color-border-card) bg-surface p-5 shadow-(--shadow-card) max-sm:p-3.5"
-			use:dragHandleZone={{ items: zoneSections, type: "section" }}
-			onconsider={handleSectionConsider}
-			onfinalize={handleSectionFinalize}
+	{#snippet card(section: BoardSection)}
+		<SectionCard
+			{section}
+			todos={store.todosBySection[section.id] ?? []}
+			onDeleteSection={() => handleDeleteSection(section)}
+			onToggleTodo={handleToggleTodo}
+			onDeleteTodo={handleDeleteTodo}
+			onUpdateTodo={handleUpdateTodo}
+			onReorderTodos={(todos) => handleReorderTodos(section.id, todos)}
+			onAddTodo={(title) => store.createTodo(section.id, title)}
+			onAddSubsection={(title) =>
+				store.createSection(title, undefined, section.id)}
 		>
-			{#each zoneSections as section (section.id)}
-				<SectionCard
-					{section}
-					todos={store.todosBySection[section.id] ?? []}
-					onDeleteSection={() => handleDeleteSection(section)}
-					onToggleTodo={handleToggleTodo}
-					onDeleteTodo={handleDeleteTodo}
-					onUpdateTodo={handleUpdateTodo}
-					onReorderTodos={(todos) => handleReorderTodos(section.id, todos)}
+			{#if !section.parentId && children.has(section.id)}
+				<SectionStack
+					parentId={section.id}
+					sections={children.get(section.id) ?? []}
+					{card}
+					onReorder={(ids) =>
+						store.reorderSections(ids, section.id).catch(() => {})}
 				/>
-			{/each}
-		</div>
+			{/if}
+		</SectionCard>
+	{/snippet}
+	{#if roots.length}
+		<SectionStack
+			sections={roots}
+			{card}
+			onReorder={(ids) => store.reorderSections(ids).catch(() => {})}
+		/>
 	{/if}
 
 	{#if toastVisible && store.error}

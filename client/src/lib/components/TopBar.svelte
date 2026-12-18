@@ -30,7 +30,9 @@
 	let sectionId = $state("");
 
 	const canSubmit = $derived(
-		title.trim().length > 0 && (mode === "section" || sectionId !== "")
+		title.trim().length > 0 &&
+			(mode === "section" ||
+				sections.some((section) => section.id === sectionId))
 	);
 
 	// Mockup v11: the priority dropdown itself carries the pastel wash

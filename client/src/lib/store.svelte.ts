@@ -17,6 +17,7 @@ import { apiClient } from "./api/client";
 import type { Priority } from "./graphql/generated";
 
 export interface Section {
+	parentId?: string | null;
 	id: string;
 	title: string;
 	order: number;
@@ -43,7 +44,11 @@ export interface TodoStore {
 	load(): Promise<void>;
 	/** Refetch both queries. */
 	refresh(): Promise<void>;
-	createSection(title: string, order?: number): Promise<void>;
+	createSection(
+		title: string,
+		order?: number,
+		parentId?: string
+	): Promise<void>;
 	deleteSection(id: string): Promise<void>;
 	createTodo(
 		sectionId: string,
@@ -76,11 +81,11 @@ export interface TodoStore {
 		moves: Array<{ id: string; sectionId: string; position: number }>
 	): Promise<void>;
 	/**
-	 * Optimistic section reorder: `sectionIds` is the exact set of sections,
+	 * Optimistic section reorder: `sectionIds` is the exact set of siblings,
 	 * ordered 1..n (backend contract). Same apply/mutate/refetch/revert-on-
 	 * failure behavior as `moveTodos`.
 	 */
-	reorderSections(sectionIds: string[]): Promise<void>;
+	reorderSections(sectionIds: string[], parentId?: string): Promise<void>;
 }
 
 // Mirrors client/src/lib/graphql/operations.graphql verbatim.
@@ -88,6 +93,7 @@ const SECTIONS_QUERY = gql`
 	query Sections {
 		sections {
 			id
+			parentId
 			title
 			order
 		}
@@ -109,9 +115,10 @@ const TODOS_QUERY = gql`
 `;
 
 const CREATE_SECTION_MUTATION = gql`
-	mutation CreateSection($title: String!, $order: Int) {
-		createSection(title: $title, order: $order) {
+	mutation CreateSection($title: String!, $order: Int, $parentId: UUID) {
+		createSection(title: $title, order: $order, parentId: $parentId) {
 			id
+			parentId
 			title
 			order
 		}
@@ -197,9 +204,10 @@ const MOVE_TODOS_MUTATION = gql`
 `;
 
 const REORDER_SECTIONS_MUTATION = gql`
-	mutation ReorderSections($sectionIds: [UUID!]!) {
-		reorderSections(sectionIds: $sectionIds) {
+	mutation ReorderSections($sectionIds: [UUID!]!, $parentId: UUID) {
+		reorderSections(sectionIds: $sectionIds, parentId: $parentId) {
 			id
+			parentId
 			title
 			order
 		}
@@ -264,7 +272,10 @@ function applySectionReorder(
 		const section = byId.get(id);
 		if (section) reordered.push({ ...section, order: index + 1 });
 	});
-	return reordered;
+	return [
+		...reordered,
+		...sections.filter((s) => !sectionIds.includes(s.id)),
+	].sort((a, b) => a.order - b.order);
 }
 
 export function createTodoStore(client: ApolloClient): TodoStore {
@@ -367,8 +378,9 @@ export function createTodoStore(client: ApolloClient): TodoStore {
 		},
 		load: fetchState,
 		refresh: fetchState,
-		async createSection(title: string, order?: number) {
+		async createSection(title: string, order?: number, parentId?: string) {
 			const variables: Record<string, unknown> = { title };
+			if (parentId) variables.parentId = parentId;
 			if (order !== undefined) variables.order = order;
 			await mutateAndRefresh(CREATE_SECTION_MUTATION, variables);
 		},
@@ -416,10 +428,10 @@ export function createTodoStore(client: ApolloClient): TodoStore {
 				todosBySection = applyTodoMoves(todosBySection, moves);
 			});
 		},
-		async reorderSections(sectionIds: string[]) {
+		async reorderSections(sectionIds: string[], parentId?: string) {
 			await optimisticMutation(
 				REORDER_SECTIONS_MUTATION,
-				{ sectionIds },
+				parentId ? { sectionIds, parentId } : { sectionIds },
 				() => {
 					sections = applySectionReorder(sections, sectionIds);
 				}

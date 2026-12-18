@@ -5,12 +5,16 @@
 		type SectionsQuery,
 		type TodosQuery,
 	} from "../graphql/generated";
+	import type { Snippet } from "svelte";
 	import TodoRow from "./TodoRow.svelte";
 
 	type Section = SectionsQuery["sections"][number];
 	type Todo = TodosQuery["todos"][number];
 
 	let {
+		children,
+		onAddTodo,
+		onAddSubsection,
 		section,
 		todos,
 		onDeleteSection,
@@ -20,6 +24,9 @@
 		onReorderTodos,
 		onDragSection,
 	}: {
+		children?: Snippet;
+		onAddTodo?: (title: string) => Promise<void>;
+		onAddSubsection?: (title: string) => Promise<void>;
 		section: Section;
 		todos: Todo[];
 		onDeleteSection?: () => void;
@@ -35,12 +42,13 @@
 		onDragSection?: () => void;
 	} = $props();
 
+	let addingChild = $state(false);
 	let collapsed = $state(false);
 
 	// The zone needs its own reactive item list: svelte-dnd-action's consider
 	// events reorder it mid-drag and its finalize payload is built from what we
 	// feed back, while the `todos` prop stays the source of truth between drags.
-	let zoneTodos = $state<Todo[]>(todos);
+	let zoneTodos = $state<Todo[]>([]);
 
 	// Re-sync from the prop whenever the store replaces the list (optimistic
 	// apply, refetch, or revert). During a drag the prop doesn't change, so
@@ -57,6 +65,55 @@
 		onReorderTodos?.(e.detail.items);
 	}
 </script>
+
+{#snippet composer(
+	label: string,
+	save: (title: string) => Promise<void>,
+	child = false
+)}
+	<form
+		class="flex items-center gap-2 px-2 py-1"
+		onsubmit={async (event) => {
+			event.preventDefault();
+			const input = event.currentTarget.elements.namedItem(
+				"title"
+			) as HTMLInputElement;
+			const title = input.value.trim();
+			if (!title || input.disabled) return;
+			input.disabled = true;
+			try {
+				await save(title);
+				input.value = "";
+				if (child) addingChild = false;
+			} catch {
+				/* Board toast reports errors. Keep the draft. */
+			} finally {
+				input.disabled = false;
+			}
+		}}
+	>
+		<input
+			type="text"
+			name="title"
+			required
+			aria-label={label + " in " + section.title}
+			placeholder={label}
+			class="min-w-0 flex-1 rounded-lg border border-border bg-input p-2 text-sm"
+		/>
+		<button
+			type="submit"
+			aria-label={child
+				? "Add subsection to " + section.title
+				: "Add todo to " + section.title}
+			class="rounded-lg p-2 text-sm hover:bg-wash"
+		>
+			Add
+		</button>
+		{#if child}<button type="button" onclick={() => (addingChild = false)}>
+				Cancel
+			</button>{/if}
+	</form>
+{/snippet}
 
 <!-- Elevation pass (user-requested, deviation from mockup v11's flat .sec):
      each section is a raised card (surface + border + subtle shadow) with a
@@ -84,6 +141,19 @@
 			<span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
 		</button>
 		<h2 class="sec-title">{section.title}</h2>
+		{#if !section.parentId && onAddSubsection}
+			<button
+				type="button"
+				class="ml-auto shrink-0 rounded-md p-1 text-xs hover:bg-wash-strong"
+				aria-expanded={addingChild && !collapsed}
+				onclick={() => {
+					addingChild = collapsed || !addingChild;
+					collapsed = false;
+				}}
+			>
+				＋ Add subsection
+			</button>
+		{/if}
 		<!-- Section-delete affordance stays danger-red like the todo-row trash
 		     (user-requested; deviation from the muted mockup). Section reorder
 		     now lands via the header grip (task 8). -->
@@ -108,6 +178,9 @@
 		</button>
 	</div>
 	{#if !collapsed}
+		{#if addingChild && onAddSubsection}
+			{@render composer("Subsection title", onAddSubsection, true)}
+		{/if}
 		<!-- Todo zone: type "sort" keeps todo drags out of the section-stack
 		     zone (type "section") and vice versa. consider feeds the mid-drag
 		     arrangement back in; finalize forwards the settled order up. -->
@@ -126,6 +199,8 @@
 				/>
 			{/each}
 		</ul>
+		{#if onAddTodo}{@render composer("＋ Add todo", onAddTodo)}{/if}
+		{@render children?.()}
 	{/if}
 </section>
 
@@ -191,6 +266,8 @@
 	.sec-title {
 		font-size: 15px;
 		font-weight: 600;
+		overflow-wrap: anywhere;
+		flex: 1;
 	}
 
 	/* Danger-red delete affordance (same token as the todo-row .trash);
@@ -238,6 +315,7 @@
 	/* Todo rows stay quiet (no shadow): flat hover wash is their only
 	   treatment, keeping the board graded — rows are content, not surfaces. */
 	.todos {
+		min-height: 24px;
 		padding: 6px 0 2px 24px;
 	}
 </style>

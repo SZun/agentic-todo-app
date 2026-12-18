@@ -503,3 +503,24 @@ describe("todo store optimistic reordering", () => {
 		);
 	});
 });
+
+it("sends parentId and preserves unrelated sections during optimistic reorder", async () => {
+	const child = { ...SECTION_A, id: "c", parentId: "sec-a" };
+	const { client, requests } = createTestClient((name) =>
+		name === "Sections"
+			? { data: { sections: [SECTION_A, SECTION_B, child] } }
+			: name === "ReorderSections"
+				? { data: { reorderSections: [child] } }
+				: defaultHandler(name)
+	);
+	const store = createTodoStore(client);
+	await store.createSection("Work", undefined, "sec-a");
+	expect(requests[0].variables.parentId).toBe("sec-a");
+	const pending = store.reorderSections(["c"], "sec-a");
+	expect(store.sections).toHaveLength(3);
+	await pending;
+	expect(
+		requests.find((r) => r.operationName === "ReorderSections")?.variables
+			.parentId
+	).toBe("sec-a");
+});

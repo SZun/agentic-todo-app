@@ -8,8 +8,8 @@ import TopBar from "../components/TopBar.svelte";
 type Section = SectionsQuery["sections"][number];
 
 const sections: Section[] = [
-	{ id: "section-1", title: "Work", order: 0 },
-	{ id: "section-2", title: "Home", order: 1 },
+	{ parentId: null, id: "section-1", title: "Work", order: 0 },
+	{ parentId: null, id: "section-2", title: "Home", order: 1 },
 ];
 
 afterEach(cleanup);
@@ -267,4 +267,27 @@ describe("TopBar (section mode)", () => {
 		expect(onCreateSection).toHaveBeenCalledTimes(1);
 		expect(onCreateSection).toHaveBeenCalledWith({ title: "Errands" });
 	});
+});
+
+it("cannot submit to a child after its parent disappears", async () => {
+	const child = {
+		id: "child",
+		parentId: "section-1",
+		title: "Child",
+		order: 1,
+	};
+	const { getByLabelText, getByRole, rerender } = render(TopBar, {
+		props: { sections: [...sections, child], mode: "todo" },
+	});
+	await fireEvent.change(getByLabelText("Section"), {
+		target: { value: "child" },
+	});
+	await fireEvent.input(getByLabelText("Title"), {
+		target: { value: "Keep visible" },
+	});
+	await rerender({ mode: "section" });
+	await rerender({ sections: [sections[1]], mode: "todo" });
+	expect(
+		(getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled
+	).toBe(true);
 });
