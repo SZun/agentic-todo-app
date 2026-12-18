@@ -5,6 +5,7 @@ import asyncio
 import json
 import sys
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 from sqlalchemy import select
@@ -31,6 +32,18 @@ QUANT_PREP: dict[str, list[str]] = json.loads(
 )
 
 
+FIRMS = [
+    "Firm Comparison",
+    "Jane Street",
+    "Optiver",
+    "Susquehanna (SIG)",
+    "IMC Trading",
+    "Akuna Capital",
+    "DRW",
+    "Citadel Securities",
+    "Five Rings",
+]
+
 SIROS_SUMMARIES = [
     "Foundations: lessons F.01 to F.36",
     "Module 0, Programming: 24 lessons (test out)",
@@ -42,7 +55,9 @@ SIROS_SUMMARIES = [
 ]
 
 
-async def seed(login: str, *, replace_summaries: bool = False) -> int:
+async def seed(
+    login: str, *, replace_summaries: bool = False, firms_only: bool = False
+) -> int:
     """Return the number of unchanged legacy summaries replaced."""
     removed = 0
     async with async_session.begin() as session:
@@ -53,7 +68,9 @@ async def seed(login: str, *, replace_summaries: bool = False) -> int:
             raise SystemExit("GitHub login not found. Sign in to the app first.")
         uid = user.id
 
-        async def section(title: str, parent: Section | None = None) -> Section:
+        async def section(
+            title: str, parent: Section | None = None, *, before: str | None = None
+        ) -> Section:
             parent_id = parent.id if parent else None
             # Lock from the root down so deleting a module cannot strand lessons.
             siblings = (
@@ -68,6 +85,13 @@ async def seed(login: str, *, replace_summaries: bool = False) -> int:
                 if row.title.strip().casefold() == title.casefold():
                     return row
             order = max((s.order for s in siblings), default=0) + 1
+            if before:
+                anchor = next((s for s in siblings if s.title == before), None)
+                if anchor:
+                    order = anchor.order
+                    for sibling in siblings:
+                        if sibling.order >= order:
+                            sibling.order += 1
             new = Section(title=title, user_id=uid, parent_id=parent_id, order=order)
             session.add(new)
             await session.flush()
@@ -116,7 +140,7 @@ async def seed(login: str, *, replace_summaries: bool = False) -> int:
             slots = sorted(positions[row.title] for row in eligible)
             if sorted(row.order for row in eligible) == slots:
                 by_title = dict(zip(positions, cards, strict=True))
-                if all(card.order == i for i, card in enumerate(cards, 1)):
+                if all(left.order < right.order for left, right in pairwise(cards)):
                     orders = sorted(by_title[row.title].order for row in eligible)
                     for row, order in zip(
                         sorted(eligible, key=lambda t: t.order), orders, strict=True
@@ -130,7 +154,17 @@ async def seed(login: str, *, replace_summaries: bool = False) -> int:
                 await session.delete(row)
             return len(eligible)
 
+        async def add_firms(prep: Section) -> None:
+            card = await section("14 Firms", prep, before="16 Trading and Investing")
+            await add_todos(
+                card, [f"{n:02} {title}" for n, title in enumerate(FIRMS, 1)]
+            )
+
         root = await section("Independent Study")
+        if firms_only:
+            await add_firms(await section("The Quant Prep", root))
+            return 0
+
         siros = await section("SIROS Quant Path", root)
         await add_todos(siros, ["Take the SIROS placement quiz"])
         siros_cards: list[Section] = []
@@ -147,7 +181,6 @@ async def seed(login: str, *, replace_summaries: bool = False) -> int:
             prep,
             [
                 "Clone the repo, set profile, start daily arithmetic drill",
-                "14 Firms: guides for target firms only",
             ],
         )
         prep_cards: list[Section] = []
@@ -173,20 +206,31 @@ async def seed(login: str, *, replace_summaries: bool = False) -> int:
                 },
                 prep_cards,
             )
+        await add_firms(prep)
     return removed
 
 
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--github-login", required=True)
-    parser.add_argument(
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument(
+        "--firms-only",
+        action="store_true",
+        help="Add only the Firms module and its guides",
+    )
+    options.add_argument(
         "--replace-summaries",
         action="store_true",
         help="Replace only unchanged original module summary todos",
     )
     args = parser.parse_args()
     try:
-        count = await seed(args.github_login, replace_summaries=args.replace_summaries)
+        count = await seed(
+            args.github_login,
+            replace_summaries=args.replace_summaries,
+            firms_only=args.firms_only,
+        )
         print(f"Independent Study ready. Replaced {count} original summaries.")
     finally:
         await engine.dispose()

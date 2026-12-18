@@ -22,7 +22,7 @@ async def test_study_seed_twice(db):
     await seed("student")
     async with async_session.begin() as session:
         sections = (await session.scalars(select(Section))).all()
-        assert len(sections) == 24
+        assert len(sections) == 25
         (root,) = [s for s in sections if s.parent_id is None]
         assert root.title == "Independent Study"
         children = sorted(
@@ -30,7 +30,7 @@ async def test_study_seed_twice(db):
         )
         assert [s.title for s in children] == ["SIROS Quant Path", "The Quant Prep"]
         rows = (await session.scalars(select(Todo).order_by(Todo.order))).all()
-        assert len(rows) == 426
+        assert len(rows) == 434
         assert all(
             t.user_id == user.id
             and not t.completed
@@ -38,7 +38,7 @@ async def test_study_seed_twice(db):
             and t.due_date is None
             for t in rows
         )
-        for child, count in zip(children, [1, 2], strict=True):
+        for child, count in zip(children, [1, 1], strict=True):
             assert [t.order for t in rows if t.section_id == child.id] == list(
                 range(1, count + 1)
             )
@@ -82,16 +82,16 @@ async def test_study_seed_twice(db):
             "10",
             "11",
             "12",
+            "14",
             "16",
         ]
         assert [t.title for t in rows if t.section_id == children[1].id] == [
             "Clone the repo, set profile, start daily arithmetic drill",
-            "14 Firms: guides for target firms only",
         ]
         assert prep[0].title == "01 Probability"
         assert prep[-1].title == "16 Trading and Investing"
         assert all(" h)" not in card.title for card in prep)
-        counts = [15, 12, 14, 11, 9, 16, 25, 12, 12, 15, 11, 17, 15, 69]
+        counts = [15, 12, 14, 11, 9, 16, 25, 12, 12, 15, 11, 17, 15, 9, 69]
         for card, count in zip(prep, counts, strict=True):
             topics = [t for t in rows if t.section_id == card.id]
             assert [t.order for t in topics] == list(range(1, count + 1))
@@ -106,7 +106,7 @@ async def test_study_seed_twice(db):
     await seed("student")
     async with async_session() as session:
         assert (await session.get(Todo, saved)).completed
-        assert len((await session.scalars(select(Todo))).all()) == 426
+        assert len((await session.scalars(select(Todo))).all()) == 434
 
 
 async def test_refill_during_module_deletion(db):
@@ -217,7 +217,7 @@ async def test_replace_only_original_unmodified_summaries(db):
         ids = set(await session.scalars(select(Todo.id)))
         assert all(t.id not in ids for t in old)
         assert all(t.id in ids for t in keep)
-        assert len(ids) == 430
+        assert len(ids) == 439
 
 
 async def test_replace_reordered_summaries_transfers_order(db):
@@ -255,6 +255,59 @@ async def test_replace_reordered_summaries_transfers_order(db):
                 .order_by(Section.order)
             )
         )
-        assert [c.title[:2] for c in cards] == [f"{i:02}" for i in range(1, 14)] + [
+        assert [c.title[:2] for c in cards] == [f"{i:02}" for i in range(1, 15)] + [
             "16"
         ]
+
+
+async def test_firms_only_inserts_before_trading_without_reseeding(db):
+    from scripts.seed_independent_study import seed
+
+    async with async_session.begin() as session:
+        user = User(github_id=9, github_login="firms")
+        session.add(user)
+        await session.flush()
+        root = Section(user_id=user.id, title="Independent Study", order=1)
+        session.add(root)
+        await session.flush()
+        path = Section(
+            user_id=user.id, title="The Quant Prep", parent_id=root.id, order=1
+        )
+        session.add(path)
+        await session.flush()
+        trading = Section(
+            user_id=user.id,
+            title="16 Trading and Investing",
+            parent_id=path.id,
+            order=14,
+        )
+        session.add(trading)
+    for _ in range(2):
+        await seed("firms", firms_only=True)
+    async with async_session() as session:
+        cards = list(
+            await session.scalars(
+                select(Section)
+                .where(Section.parent_id == path.id)
+                .order_by(Section.order)
+            )
+        )
+        assert [(c.title, c.order) for c in cards] == [
+            ("14 Firms", 14),
+            ("16 Trading and Investing", 15),
+        ]
+        todos = list(await session.scalars(select(Todo).order_by(Todo.order)))
+        assert [t.title for t in todos] == [
+            "01 Firm Comparison",
+            "02 Jane Street",
+            "03 Optiver",
+            "04 Susquehanna (SIG)",
+            "05 IMC Trading",
+            "06 Akuna Capital",
+            "07 DRW",
+            "08 Citadel Securities",
+            "09 Five Rings",
+        ]
+        assert all(t.section_id == cards[0].id for t in todos)
+        assert len({t.title for t in todos}) == len(todos)
+        assert len(list(await session.scalars(select(Section)))) == 4
