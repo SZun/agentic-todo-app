@@ -104,6 +104,10 @@ async def _validate_title(
     trimmed = title.strip()
     if not trimmed:
         raise SectionValidationError("Section title must not be blank")
+    # Serialize title checks through commit, even for an empty root group.
+    # A separate SELECT then sees the preceding writer's committed title.
+    group = f"section-titles:{uid}:{parent_id}"
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(group))))
     siblings = select(SectionModel.id).where(
         SectionModel.user_id == uid,
         SectionModel.parent_id == parent_id,

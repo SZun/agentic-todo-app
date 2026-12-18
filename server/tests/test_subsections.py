@@ -206,3 +206,47 @@ async def test_rename_validates_owner_and_sibling_titles(db):
     set_user(uuid.uuid4())
     for section in (root, path, module):
         await run(f'renameSection(id:"{section["id"]}",title:"X") {{id}}', "not found")
+
+
+@pytest.mark.parametrize("competing", ["create", "rename"])
+async def test_concurrent_sibling_titles(db, monkeypatch, competing):
+    import asyncio
+
+    from app import sections
+
+    first = await create("First")
+    second = await create("Second")
+    validated = asyncio.Event()
+    release = asyncio.Event()
+    original = sections._validate_title
+
+    async def pause_first(*args, **kwargs):
+        await original(*args, **kwargs)
+        if kwargs.get("exclude") == uuid.UUID(first["id"]):
+            validated.set()
+            await release.wait()
+
+    monkeypatch.setattr(sections, "_validate_title", pause_first)
+
+    def rename(section, title):
+        return (
+            f'mutation {{renameSection(id:"{section["id"]}",title:"{title}") {{id}}}}'
+        )
+
+    task = asyncio.create_task(SCHEMA.execute(rename(first, "Shared")))
+    await asyncio.wait_for(validated.wait(), timeout=3)
+    query = (
+        rename(second, " shared ")
+        if competing == "rename"
+        else 'mutation {createSection(title:" shared ") {id}}'
+    )
+    other = asyncio.create_task(SCHEMA.execute(query))
+    try:
+        await asyncio.wait([other], timeout=0.2)
+    finally:
+        release.set()
+    results = await asyncio.gather(task, other)
+    errors = [error.message for result in results for error in (result.errors or [])]
+    assert len(errors) == 1 and "exists" in errors[0]
+    rows = (await SCHEMA.execute("{sections{title}}")).data["sections"]
+    assert sum(row["title"].strip().lower() == "shared" for row in rows) == 1
