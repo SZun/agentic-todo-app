@@ -11,6 +11,7 @@ FIELDS = (
     "todos",
     "todo",
     "createSection",
+    "renameSection",
     "deleteSection",
     "createTodo",
     "updateTodo",

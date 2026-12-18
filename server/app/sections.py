@@ -93,30 +93,38 @@ class SectionQuery:
         return _to_graphql(row) if row is not None else None
 
 
+async def _validate_title(
+    session: AsyncSession,
+    uid: uuid.UUID,
+    parent_id: uuid.UUID | None,
+    title: str,
+    *,
+    exclude: uuid.UUID | None = None,
+) -> None:
+    trimmed = title.strip()
+    if not trimmed:
+        raise SectionValidationError("Section title must not be blank")
+    siblings = select(SectionModel.id).where(
+        SectionModel.user_id == uid,
+        SectionModel.parent_id == parent_id,
+        func.lower(func.trim(SectionModel.title)) == trimmed.lower(),
+    )
+    if exclude is not None:
+        siblings = siblings.where(SectionModel.id != exclude)
+    if await session.scalar(siblings) is not None:
+        raise SectionValidationError(f'Section "{trimmed}" already exists')
+
+
 @strawberry.type
 class SectionMutation:
     @strawberry.mutation
     async def create_section(
         title: str, order: int | None = None, parent_id: uuid.UUID | None = None
     ) -> Section:
-        trimmed = title.strip()
-        if not trimmed:
-            raise SectionValidationError("Section title must not be blank")
         uid = get_user_id()
         async with async_session() as session:
             await _validate_parent(session, uid, parent_id)
-            # Duplicate guard: compare trimmed, case-insensitive titles only —
-            # storage semantics stay untouched (the raw title is stored as-is).
-            # Scoped per user: two users may each have a "School".
-            existing = await session.scalar(
-                select(SectionModel).where(
-                    SectionModel.user_id == uid,
-                    SectionModel.parent_id == parent_id,
-                    func.lower(func.trim(SectionModel.title)) == trimmed.lower(),
-                )
-            )
-            if existing is not None:
-                raise SectionValidationError(f'Section "{trimmed}" already exists')
+            await _validate_title(session, uid, parent_id, title)
             if order is None:
                 current_max = await session.scalar(
                     select(func.max(SectionModel.order)).where(
@@ -130,6 +138,21 @@ class SectionMutation:
             session.add(section)
             await session.flush()  # populates id from the server default
             await session.commit()
+        return _to_graphql(section)
+
+    @strawberry.mutation
+    async def rename_section(id: uuid.UUID, title: str) -> Section:
+        uid = get_user_id()
+        async with async_session.begin() as session:
+            section = await session.scalar(
+                select(SectionModel)
+                .where(SectionModel.user_id == uid, SectionModel.id == id)
+                .with_for_update()
+            )
+            if section is None:
+                raise SectionValidationError("Section not found")
+            await _validate_title(session, uid, section.parent_id, title, exclude=id)
+            section.title = title.strip()
         return _to_graphql(section)
 
     @strawberry.mutation

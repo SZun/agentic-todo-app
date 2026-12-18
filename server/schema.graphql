@@ -3,6 +3,7 @@ scalar DateTime
 
 type Mutation {
   createSection(title: String!, order: Int = null, parentId: UUID = null): Section!
+  renameSection(id: UUID!, title: String!): Section!
   reorderSections(sectionIds: [UUID!]!, parentId: UUID = null): [Section!]!
   deleteSection(id: UUID!): Boolean!
   createTodo(sectionId: UUID!, title: String!, priority: Priority! = LOW, dueDate: DateTime = null): Todo!

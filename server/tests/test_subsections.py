@@ -172,3 +172,37 @@ async def test_module_order_moves_and_ancestor_deletion(db):
         "sections": [],
         "todos": [],
     }
+
+
+async def test_rename_each_level_preserves_links_and_order(db):
+    root = await create("Study")
+    path = await create("Path", root["id"])
+    module = await create("Math", path["id"])
+    lesson = await run(
+        f'createTodo(sectionId:"{module["id"]}",title:"Lesson") {{id sectionId}}'
+    )
+    for section in (root, path, module):
+        renamed = await run(
+            f'renameSection(id:"{section["id"]}",title:"  Review  ") {{id parentId order title}}'
+        )
+        assert renamed == {**section, "title": "Review"}
+    assert (await SCHEMA.execute("{todos{id sectionId}}")).data == {"todos": [lesson]}
+    assert (await SCHEMA.execute("{sections{title}}")).data == {
+        "sections": [{"title": "Review"}] * 3
+    }
+
+
+async def test_rename_validates_owner_and_sibling_titles(db):
+    root = await create("Study")
+    path = await create("Path", root["id"])
+    module = await create("Module", path["id"])
+    for section in (root, path, module):
+        await create("Taken", section["parentId"])
+        field = f'renameSection(id:"{section["id"]}",title:'
+        await run(field + '"  ") {id}', "blank")
+        await run(field + '"  tAkEn ") {id}', "exists")
+        assert await run(field + '"Fresh") {title}') == {"title": "Fresh"}
+        assert await run(field + '"FRESH") {title}') == {"title": "FRESH"}
+    set_user(uuid.uuid4())
+    for section in (root, path, module):
+        await run(f'renameSection(id:"{section["id"]}",title:"X") {{id}}', "not found")
