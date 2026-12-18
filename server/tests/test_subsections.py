@@ -29,7 +29,14 @@ async def test_depth_and_sibling_titles(db):
     child = await create("Study", root["id"])
     assert child["parentId"] == root["id"]
     await create(" study ", root["id"], "exists")
-    await create("Deep", child["id"], "subsection")
+    module = await create("Module", child["id"])
+    assert module["parentId"] == child["id"]
+    await create(" module ", child["id"], "exists")
+    await create("Too deep", module["id"], "three levels")
+    await run(
+        f'reorderSections(parentId:"{module["id"]}",sectionIds:[]) {{id}}',
+        "three levels",
+    )
     await create("Missing", uuid.uuid4(), "not found")
     await create("Study", (await create("Other"))["id"])
 
@@ -37,8 +44,9 @@ async def test_depth_and_sibling_titles(db):
 async def test_user_boundaries(db):
     root = (await create("Private"))["id"]
     child = (await create("Child", root))["id"]
+    module = (await create("Module", child))["id"]
     set_user(uuid.uuid4())
-    for key in (root, child):
+    for key in (root, child, module):
         await create("Foreign", key, "not found")
         await run(f'createTodo(sectionId:"{key}",title:"X") {{id}}', "not found")
         assert not await run(f'deleteSection(id:"{key}")')
@@ -131,4 +139,32 @@ async def test_move_waits_for_deleting_destination(db):
     assert result.errors and "not found" in result.errors[0].message
     assert (await SCHEMA.execute("{todos{sectionId}}")).data == {
         "todos": [{"sectionId": root}]
+    }
+
+
+async def test_module_order_moves_and_ancestor_deletion(db):
+    root = (await create("Study"))["id"]
+    path = (await create("Path", root))["id"]
+    a, b = await create("A", path), await create("B", path)
+    assert (a["order"], b["order"]) == (1, 2)
+    x, y = a["id"], b["id"]
+    assert await run(
+        f'reorderSections(parentId:"{path}",sectionIds:["{y}","{x}"]) {{id order}}'
+    ) == [{"id": y, "order": 1}, {"id": x, "order": 2}]
+    lesson = (await run(f'createTodo(sectionId:"{root}",title:"Read") {{id}}'))["id"]
+    for key in (x, path, y):
+        assert await run(
+            f'moveTodos(moves:[{{id:"{lesson}",sectionId:"{key}",position:1}}]) {{sectionId}}'
+        ) == [{"sectionId": key}]
+    sibling = (await create("Other", root))["id"]
+    other = (await create("A", sibling))["id"]
+    await run(f'createTodo(sectionId:"{other}",title:"Keep") {{id}}')
+    assert await run(f'deleteSection(id:"{path}")')
+    assert (await SCHEMA.execute("{todos{sectionId}}")).data == {
+        "todos": [{"sectionId": other}]
+    }
+    assert await run(f'deleteSection(id:"{root}")')
+    assert (await SCHEMA.execute("{sections{id} todos{id}}")).data == {
+        "sections": [],
+        "todos": [],
     }

@@ -11,6 +11,7 @@ from datetime import datetime
 
 import strawberry
 from sqlalchemy import func, select
+from sqlalchemy.orm import aliased
 
 from .context import get_user_id
 from .db import async_session
@@ -189,15 +190,21 @@ class TodoMutation:
 
             # Lock destinations until commit so deletion cannot orphan a move.
             # Take parent locks first to match the cascade's lock order.
+            parent = aliased(SectionModel)
             owned_sections = set(
                 await session.scalars(
                     select(SectionModel.id)
+                    .outerjoin(parent, SectionModel.parent_id == parent.id)
                     .where(
                         SectionModel.user_id == uid,
                         SectionModel.id.in_({move.section_id for move in moves}),
                     )
-                    .order_by(SectionModel.parent_id.nulls_first(), SectionModel.id)
-                    .with_for_update(read=True)
+                    .order_by(
+                        parent.parent_id.is_not(None),
+                        SectionModel.parent_id.nulls_first(),
+                        SectionModel.id,
+                    )
+                    .with_for_update(read=True, of=SectionModel)
                 )
             )
             for move in moves:

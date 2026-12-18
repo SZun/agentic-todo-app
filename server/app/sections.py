@@ -50,7 +50,15 @@ async def _validate_parent(
     if parent is None:
         raise SectionValidationError("Parent section not found")
     if parent.parent_id is not None:
-        raise SectionValidationError("A subsection cannot contain another subsection")
+        grandparent = await session.scalar(
+            select(SectionModel).where(
+                SectionModel.id == parent.parent_id, SectionModel.user_id == uid
+            )
+        )
+        if grandparent is None:
+            raise SectionValidationError("Parent section not found")
+        if grandparent.parent_id is not None:
+            raise SectionValidationError("Sections are limited to three levels")
 
 
 @strawberry.type
@@ -168,15 +176,28 @@ class SectionMutation:
             )
             if section is None:
                 return False
-            children = await session.scalars(
-                select(SectionModel.id)
-                .where(SectionModel.parent_id == id, SectionModel.user_id == uid)
-                .with_for_update()
-            )
-            await session.execute(
-                delete(Todo).where(
-                    Todo.user_id == uid, Todo.section_id.in_([id, *children])
+            # The section FK cascades, but todos have no FK. Lock each level
+            # before discovering the next so a new child cannot slip in.
+            subtree = {id}
+            level = {id}
+            while level:
+                level = (
+                    set(
+                        await session.scalars(
+                            select(SectionModel.id)
+                            .where(
+                                SectionModel.parent_id.in_(level),
+                                SectionModel.user_id == uid,
+                            )
+                            .order_by(SectionModel.parent_id, SectionModel.id)
+                            .with_for_update()
+                        )
+                    )
+                    - subtree
                 )
+                subtree.update(level)
+            await session.execute(
+                delete(Todo).where(Todo.user_id == uid, Todo.section_id.in_(subtree))
             )
             await session.delete(section)
             await session.commit()
