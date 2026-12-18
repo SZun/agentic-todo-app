@@ -291,3 +291,19 @@ it("cannot submit to a child after its parent disappears", async () => {
 		(getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled
 	).toBe(true);
 });
+
+it("keeps the full module path visible after the destination menu closes", async () => {
+	const path = "Independent Study / SIROS Quant Path / Module 1, Mathematics";
+	const module = { id: "module", parentId: "path", title: path, order: 1 };
+	const { getByLabelText, container } = render(TopBar, {
+		props: { sections: [...sections, module], mode: "todo" },
+	});
+	await fireEvent.change(getByLabelText("Section"), {
+		target: { value: "module" },
+	});
+	expect(container.querySelector("output")?.textContent?.trim()).toBe(path);
+	await fireEvent.change(getByLabelText("Section"), {
+		target: { value: "section-1" },
+	});
+	expect(container.querySelector("output")).toBeNull();
+});

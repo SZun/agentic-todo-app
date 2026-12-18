@@ -91,15 +91,20 @@
 			}
 		return groups;
 	});
-	const destinations = $derived(
-		roots.flatMap((root) => [
-			root,
-			...(children.get(root.id) ?? []).map((child) => ({
-				...child,
-				title: root.title + " / " + child.title,
-			})),
-		])
-	);
+	const rootIds = $derived(new Set(roots.map((root) => root.id)));
+	function canNest(section: BoardSection) {
+		return !section.parentId || rootIds.has(section.parentId);
+	}
+
+	function destinationsFor(section: BoardSection, prefix = ""): BoardSection[] {
+		const title = prefix + section.title;
+		const descendants = children.get(section.id) ?? [];
+		return [
+			{ ...section, title },
+			...descendants.flatMap((child) => destinationsFor(child, title + " / ")),
+		];
+	}
+	const destinations = $derived(roots.flatMap((root) => destinationsFor(root)));
 
 	// Full-board-sync todo moves: a cross-zone drag finalizes BOTH zones
 	// (pointer: target-then-origin; keyboard: origin-then-target — the library
@@ -155,6 +160,8 @@
 	{#snippet card(section: BoardSection)}
 		<SectionCard
 			{section}
+			initiallyCollapsed={!canNest(section) &&
+				!!store.todosBySection[section.id]?.length}
 			todos={store.todosBySection[section.id] ?? []}
 			onDeleteSection={() => handleDeleteSection(section)}
 			onToggleTodo={handleToggleTodo}
@@ -162,10 +169,11 @@
 			onUpdateTodo={handleUpdateTodo}
 			onReorderTodos={(todos) => handleReorderTodos(section.id, todos)}
 			onAddTodo={(title) => store.createTodo(section.id, title)}
-			onAddSubsection={(title) =>
-				store.createSection(title, undefined, section.id)}
+			onAddSubsection={canNest(section)
+				? (title) => store.createSection(title, undefined, section.id)
+				: undefined}
 		>
-			{#if !section.parentId && children.has(section.id)}
+			{#if canNest(section) && children.has(section.id)}
 				<SectionStack
 					parentId={section.id}
 					sections={children.get(section.id) ?? []}

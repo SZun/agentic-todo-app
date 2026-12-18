@@ -227,3 +227,16 @@ describe("SectionCard drag & drop (task 8)", () => {
 		expect(rule?.[0]).toContain("flex-shrink: 0");
 	});
 });
+
+it("starts a populated module collapsed and reveals lessons on demand", async () => {
+	const { getByRole, queryByText } = render(SectionCard, {
+		props: {
+			section: { ...section, parentId: "path" },
+			todos,
+			initiallyCollapsed: true,
+		},
+	});
+	expect(queryByText("Buy milk")).toBeNull();
+	await fireEvent.click(getByRole("button", { name: "Expand section" }));
+	expect(queryByText("Buy milk")).toBeTruthy();
+});

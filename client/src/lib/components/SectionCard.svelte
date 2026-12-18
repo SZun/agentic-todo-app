@@ -5,7 +5,7 @@
 		type SectionsQuery,
 		type TodosQuery,
 	} from "../graphql/generated";
-	import type { Snippet } from "svelte";
+	import { untrack, type Snippet } from "svelte";
 	import TodoRow from "./TodoRow.svelte";
 
 	type Section = SectionsQuery["sections"][number];
@@ -13,6 +13,7 @@
 
 	let {
 		children,
+		initiallyCollapsed = false,
 		onAddTodo,
 		onAddSubsection,
 		section,
@@ -25,6 +26,7 @@
 		onDragSection,
 	}: {
 		children?: Snippet;
+		initiallyCollapsed?: boolean;
 		onAddTodo?: (title: string) => Promise<void>;
 		onAddSubsection?: (title: string) => Promise<void>;
 		section: Section;
@@ -43,7 +45,7 @@
 	} = $props();
 
 	let addingChild = $state(false);
-	let collapsed = $state(false);
+	let collapsed = $state(untrack(() => initiallyCollapsed));
 
 	// The zone needs its own reactive item list: svelte-dnd-action's consider
 	// events reorder it mid-drag and its finalize payload is built from what we
@@ -141,10 +143,10 @@
 			<span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
 		</button>
 		<h2 class="sec-title">{section.title}</h2>
-		{#if !section.parentId && onAddSubsection}
+		{#if onAddSubsection}
 			<button
 				type="button"
-				class="ml-auto shrink-0 rounded-md p-1 text-xs hover:bg-wash-strong"
+				class="add-subsection ml-auto shrink-0 rounded-md p-1 text-xs hover:bg-wash-strong"
 				aria-expanded={addingChild && !collapsed}
 				onclick={() => {
 					addingChild = collapsed || !addingChild;
@@ -225,6 +227,18 @@
 		padding: 8px;
 		border-radius: 8px;
 		background-color: var(--color-wash);
+	}
+
+	@media (max-width: 480px) {
+		.sec-hd {
+			flex-wrap: wrap;
+			row-gap: 0;
+		}
+		.add-subsection {
+			order: 1;
+			flex-basis: 100%;
+			text-align: right;
+		}
 	}
 
 	/* Drag grip on the section header: same muted monochrome treatment as the

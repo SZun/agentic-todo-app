@@ -195,14 +195,14 @@ describe("TodoBoard drag & drop wiring", () => {
 	});
 });
 
-it("nests child lists, limits creation to roots and reorders siblings independently", async () => {
+it("nests child lists, allows creation within paths and reorders siblings independently", async () => {
 	const child = { id: "child", title: "Plan", order: 1, parentId: "sec-a" };
 	const second = { ...child, id: "second", title: "Notes", order: 2 };
 	const { container, store, reorderSections, moveTodos, getAllByText } =
 		await renderDndBoard([...sections, child, second]);
 	const nested = container.querySelector(".sec .sec");
 	expect(nested?.textContent).toContain("Plan");
-	expect(getAllByText(/Add subsection/)).toHaveLength(2);
+	expect(getAllByText(/Add subsection/)).toHaveLength(4);
 	const create = vi.spyOn(store, "createTodo").mockResolvedValue();
 	const input = nested!.querySelector("input[type=text]")!;
 	await fireEvent.input(input, { target: { value: "Review" } });
@@ -225,4 +225,37 @@ it("nests child lists, limits creation to roots and reorders siblings independen
 	await fireEvent.input(title, { target: { value: "Next" } });
 	await fireEvent.submit(title.closest("form")!);
 	expect(add).toHaveBeenCalledWith("Next", undefined, "sec-a");
+});
+
+it("shows module destinations and lets a path add modules but not a fourth level", async () => {
+	const path = { id: "path", parentId: "sec-a", title: "SIROS", order: 1 };
+	const a = { id: "a", parentId: "path", title: "Math", order: 1 };
+	const b = { ...a, id: "b", title: "Finance", order: 2 };
+	const { container, store, getByRole, reorderSections } = await renderDndBoard(
+		[...sections, path, a, b]
+	);
+	expect(getByRole("option", { name: "Work / SIROS / Math" })).toBeTruthy();
+	const module = container.querySelector(".sec .sec .sec")!;
+	expect(module.textContent).toContain("Math");
+	expect(module.textContent).not.toContain("Add subsection");
+	const add = vi.spyOn(store, "createSection").mockResolvedValue();
+	const pathCard = container.querySelector(".sec .sec")!;
+	await fireEvent.click(
+		Array.from(pathCard.querySelectorAll("button")).find((button) =>
+			button.textContent.includes("Add subsection")
+		)!
+	);
+	const title = pathCard.querySelector(
+		'input[placeholder="Subsection title"]'
+	)!;
+	await fireEvent.input(title, { target: { value: "Markets" } });
+	await fireEvent.submit(title.closest("form")!);
+	expect(add).toHaveBeenCalledWith("Markets", undefined, "path");
+	dispatchFinalize(module.parentElement!, [b, a], "droppedIntoZone");
+	expect(reorderSections).toHaveBeenCalledWith(["b", "a"], "path");
+	const todo = vi.spyOn(store, "createTodo").mockResolvedValue();
+	const lesson = module.querySelector("input[type=text]")!;
+	await fireEvent.input(lesson, { target: { value: "Lesson 1" } });
+	await fireEvent.submit(lesson.closest("form")!);
+	expect(todo).toHaveBeenCalledWith("a", "Lesson 1");
 });

@@ -29,10 +29,11 @@
 	let dueDate = $state("");
 	let sectionId = $state("");
 
+	const destination = $derived(
+		sections.find((section) => section.id === sectionId)
+	);
 	const canSubmit = $derived(
-		title.trim().length > 0 &&
-			(mode === "section" ||
-				sections.some((section) => section.id === sectionId))
+		title.trim().length > 0 && (mode === "section" || destination !== undefined)
 	);
 
 	// Mockup v11: the priority dropdown itself carries the pastel wash
@@ -140,6 +141,9 @@
 			</svg>
 		</button>
 	</div>
+	{#if mode === "todo" && destination?.parentId}
+		<output class="text-xs text-meta wrap-anywhere">{destination.title}</output>
+	{/if}
 </form>
 
 <style>
@@ -310,6 +314,12 @@
 			justify-content: center;
 		}
 
+		.topbar:has(output) {
+			flex-wrap: wrap;
+		}
+		output {
+			flex-basis: 100%;
+		}
 		.row1,
 		.row2 {
 			display: contents;
