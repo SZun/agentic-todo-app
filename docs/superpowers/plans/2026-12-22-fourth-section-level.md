@@ -170,3 +170,7 @@ Create a root section, nest to depth 4 via the "Add subsection in …" controls,
 
 Run: `cd server && uv run pytest && uv run ruff check . && uv run mypy app`, then `pnpm --dir client run test && pnpm --dir client run check`.
 Expected: all pass. No commit unless Step 2 forced a fix.
+
+## Execution log
+
+- 2026-12-22: Tasks 1-3 complete on main (commits ae5b073, 59abd50). All checks green (pytest 117, ruff/mypy clean, vitest 148, svelte-check 0 errors). Whole-branch review clean; pushed to main for production deploy. Browser verification skipped per owner; verifying live in production.
