@@ -174,3 +174,4 @@ Expected: all pass. No commit unless Step 2 forced a fix.
 ## Execution log
 
 - 2026-12-22: Tasks 1-3 complete on main (commits ae5b073, 59abd50). All checks green (pytest 117, ruff/mypy clean, vitest 148, svelte-check 0 errors). Whole-branch review clean; pushed to main for production deploy. Browser verification skipped per owner; verifying live in production.
+- Parked minors from final review (non-blocking, not fixed): (1) server ancestor walk has no cycle guard — unreachable via validated API paths, optional hardening by bounding the walk at MAX_SECTION_DEPTH iterations; (2) ancestor rows read without with_for_update — matches prior pattern, not a regression.
