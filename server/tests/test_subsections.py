@@ -33,10 +33,12 @@ async def test_depth_and_sibling_titles(db):
     module = await create("Module", child["id"])
     assert module["parentId"] == child["id"]
     await create(" module ", child["id"], "exists")
-    await create("Too deep", module["id"], "three levels")
+    detail = await create("Detail", module["id"])
+    assert detail["parentId"] == module["id"]
+    await create("Too deep", detail["id"], "four levels")
     await run(
-        f'reorderSections(parentId:"{module["id"]}",sectionIds:[]) {{id}}',
-        "three levels",
+        f'reorderSections(parentId:"{detail["id"]}",sectionIds:[]) {{id}}',
+        "four levels",
     )
     await create("Missing", uuid.uuid4(), "not found")
     await create("Study", (await create("Other"))["id"])
@@ -250,3 +252,16 @@ async def test_concurrent_sibling_titles(db, monkeypatch, competing):
     assert len(errors) == 1 and "exists" in errors[0]
     rows = (await SCHEMA.execute("{sections{title}}")).data["sections"]
     assert sum(row["title"].strip().lower() == "shared" for row in rows) == 1
+
+
+async def test_depth_four_subtree_deletes(db):
+    root = (await create("Study"))["id"]
+    child = (await create("Path", root))["id"]
+    module = (await create("Math", child))["id"]
+    detail = (await create("Detail", module))["id"]
+    await run(f'createTodo(sectionId:"{detail}",title:"Read") {{id}}')
+    assert await run(f'deleteSection(id:"{root}")')
+    assert (await SCHEMA.execute("{sections{id} todos{id}}")).data == {
+        "sections": [],
+        "todos": [],
+    }

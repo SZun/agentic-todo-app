@@ -18,6 +18,8 @@ from .models import Section as SectionModel
 from .models import Todo
 from .validation import check_exact_set
 
+MAX_SECTION_DEPTH: int = 4
+
 
 class SectionValidationError(Exception):
     """Raised when a section fails validation (e.g. a blank title)."""
@@ -49,16 +51,20 @@ async def _validate_parent(
     )
     if parent is None:
         raise SectionValidationError("Parent section not found")
-    if parent.parent_id is not None:
-        grandparent = await session.scalar(
+    ancestor: SectionModel | None = parent
+    level = 1
+    while ancestor is not None and ancestor.parent_id is not None:
+        ancestor = await session.scalar(
             select(SectionModel).where(
-                SectionModel.id == parent.parent_id, SectionModel.user_id == uid
+                SectionModel.id == ancestor.parent_id,
+                SectionModel.user_id == uid,
             )
         )
-        if grandparent is None:
+        if ancestor is None:
             raise SectionValidationError("Parent section not found")
-        if grandparent.parent_id is not None:
-            raise SectionValidationError("Sections are limited to three levels")
+        level += 1
+        if level >= MAX_SECTION_DEPTH:
+            raise SectionValidationError("Sections are limited to four levels")
 
 
 @strawberry.type
