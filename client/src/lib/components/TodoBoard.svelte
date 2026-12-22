@@ -92,9 +92,28 @@
 			}
 		return groups;
 	});
-	const rootIds = $derived(new Set(roots.map((root) => root.id)));
+	const MAX_SECTION_DEPTH = 4;
+	const sectionById = $derived(new Map(sections.map((s) => [s.id, s])));
+	const depthById = $derived.by(() => {
+		const depths = new Map<string, number>();
+		for (const section of sections) {
+			let depth = 1;
+			let current = section;
+			const seen = new Set([section.id]);
+			while (current.parentId) {
+				if (seen.has(current.parentId)) break;
+				const parent = sectionById.get(current.parentId);
+				if (!parent) break;
+				seen.add(parent.id);
+				depth += 1;
+				current = parent;
+			}
+			depths.set(section.id, depth);
+		}
+		return depths;
+	});
 	function canNest(section: BoardSection) {
-		return !section.parentId || rootIds.has(section.parentId);
+		return (depthById.get(section.id) ?? 1) < MAX_SECTION_DEPTH;
 	}
 
 	function destinationsFor(section: BoardSection, prefix = ""): BoardSection[] {

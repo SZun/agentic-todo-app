@@ -239,18 +239,29 @@ it("nests child lists, allows creation within paths and reorders siblings indepe
 	expect(add).toHaveBeenCalledWith("Next", undefined, "sec-a");
 });
 
-it("shows module destinations and lets a path add modules but not a fourth level", async () => {
+it("shows module destinations and lets a module add a fourth level but not a fifth", async () => {
 	const path = { id: "path", parentId: "sec-a", title: "SIROS", order: 1 };
 	const a = { id: "a", parentId: "path", title: "Math", order: 1 };
 	const b = { ...a, id: "b", title: "Finance", order: 2 };
+	const detail = { id: "detail", parentId: "a", title: "Detail", order: 1 };
 	const { container, store, getByRole, reorderSections } = await renderDndBoard(
-		[...sections, path, a, b]
+		[...sections, path, a, b, detail]
 	);
 	expect(getByRole("option", { name: "Work / SIROS / Math" })).toBeTruthy();
+	expect(
+		getByRole("option", { name: "Work / SIROS / Math / Detail" })
+	).toBeTruthy();
 	const module = container.querySelector(".sec .sec .sec")!;
 	expect(module.textContent).toContain("Math");
 	expect(
 		module.querySelector('button[aria-label^="Add subsection"]')
+	).not.toBeNull();
+	const detailCard = Array.from(
+		container.querySelectorAll(".sec .sec .sec .sec")
+	).find((card) => card.textContent?.includes("Detail"))!;
+	expect(detailCard.textContent).toContain("Detail");
+	expect(
+		detailCard.querySelector('button[aria-label^="Add subsection"]')
 	).toBeNull();
 	const add = vi.spyOn(store, "createSection").mockResolvedValue();
 	const pathCard = container.querySelector(".sec .sec")!;
@@ -316,11 +327,13 @@ it("uses a white plus for each add action and renames nested cards by id", async
 it("restores mixed open and closed cards after toggling either ancestor", async () => {
 	const path = { id: "path", parentId: "sec-a", title: "Path", order: 1 };
 	const empty = { id: "empty", parentId: "path", title: "Empty", order: 1 };
-	const full = { id: "sec-b", parentId: "path", title: "Full", order: 2 };
+	const group = { id: "group", parentId: "path", title: "Group", order: 2 };
+	const full = { id: "sec-b", parentId: "group", title: "Full", order: 1 };
 	const { getByRole, queryByText } = await renderDndBoard([
 		sections[0],
 		path,
 		empty,
+		group,
 		full,
 	]);
 	const toggle = (name: string) =>
