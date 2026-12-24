@@ -222,15 +222,30 @@
 					label={"Add subsection to " + section.title}
 					disabled={saving || !subsectionTitle.trim()}
 				/>
+				<!-- Subsection-form cancel as a danger-red X (user request):
+				     keeps the accessible name "Cancel" for screen readers. -->
 				<button
 					type="button"
+					class="danger-x"
+					aria-label="Cancel"
 					disabled={saving}
 					onclick={() => {
 						addingChild = false;
 						subsectionTitle = "";
 					}}
 				>
-					Cancel
+					<svg
+						width="14"
+						height="14"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						aria-hidden="true"
+					>
+						<path d="M18 6 6 18M6 6l12 12" />
+					</svg>
 				</button>
 			</form>
 		{/if}
@@ -350,15 +365,41 @@
 		filter: brightness(0.95);
 	}
 
+	/* Danger-red X cancel for the subsection form: same red token family as
+	   .trash, quiet until hovered (it's a non-destructive dismiss). */
+	.danger-x {
+		display: inline-flex;
+		padding: 2px;
+		border: none;
+		background-color: transparent;
+		border-radius: 4px; /* matches the trash/focus-visible radius */
+		color: var(--color-danger);
+		cursor: pointer;
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+
+	.danger-x:hover {
+		background-color: var(--color-danger-wash);
+		color: var(--color-danger-hover);
+	}
+
+	.danger-x:active {
+		filter: brightness(0.95);
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.sec-chev,
-		.trash {
+		.trash,
+		.danger-x {
 			transition: none;
 		}
 	}
 
 	.sec-chev:focus-visible,
 	.trash:focus-visible,
+	.danger-x:focus-visible,
 	.dnd-handle:focus-visible {
 		outline: 2px solid var(--color-text);
 		outline-offset: 2px;

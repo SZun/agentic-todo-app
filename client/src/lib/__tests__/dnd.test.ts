@@ -239,6 +239,21 @@ it("nests child lists, allows creation within paths and reorders siblings indepe
 	expect(add).toHaveBeenCalledWith("Next", undefined, "sec-a");
 });
 
+it("cancels the subsection form with a red X button", async () => {
+	const path = { id: "path", parentId: "sec-a", title: "SIROS", order: 1 };
+	const { container, getByRole } = await renderDndBoard([...sections, path]);
+	await fireEvent.click(
+		getByRole("button", { name: "Add subsection in SIROS" })
+	);
+	const card = container.querySelector(".sec .sec")!;
+	const cancel = getByRole("button", { name: "Cancel" });
+	expect(cancel.classList.contains("danger-x")).toBe(true);
+	expect(cancel.querySelector("svg")).not.toBeNull();
+	expect(cancel.textContent?.trim()).toBe("");
+	await fireEvent.click(cancel);
+	expect(card.querySelector('input[placeholder="Subsection title"]')).toBeNull();
+});
+
 it("shows module destinations and lets a module add a fourth level but not a fifth", async () => {
 	const path = { id: "path", parentId: "sec-a", title: "SIROS", order: 1 };
 	const a = { id: "a", parentId: "path", title: "Math", order: 1 };
