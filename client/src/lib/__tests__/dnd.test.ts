@@ -251,7 +251,9 @@ it("cancels the subsection form with a red X button", async () => {
 	expect(cancel.querySelector("svg")).not.toBeNull();
 	expect(cancel.textContent?.trim()).toBe("");
 	await fireEvent.click(cancel);
-	expect(card.querySelector('input[placeholder="Subsection title"]')).toBeNull();
+	expect(
+		card.querySelector('input[placeholder="Subsection title"]')
+	).toBeNull();
 });
 
 it("shows module destinations and lets a module add a fourth level but not a fifth", async () => {
