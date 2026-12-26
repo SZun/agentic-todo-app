@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TOKEN_KEY } from "../auth";
 import { markLoggedIn, setAuthEnabled } from "../auth.svelte";
+import { resetCollapseState } from "../collapse.svelte";
 import Header from "../components/Header.svelte";
 
 describe("Header", () => {
@@ -12,7 +13,10 @@ describe("Header", () => {
 		document.documentElement.classList.remove("dark");
 	});
 
-	afterEach(cleanup);
+	afterEach(() => {
+		cleanup();
+		resetCollapseState();
+	});
 
 	it("renders the brand and a theme-toggle button", () => {
 		render(Header);
@@ -72,6 +76,7 @@ describe("Header logout (auth mode)", () => {
 
 	afterEach(() => {
 		cleanup();
+		resetCollapseState();
 		vi.unstubAllEnvs();
 		vi.unstubAllGlobals();
 		setAuthEnabled(false);

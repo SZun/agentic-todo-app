@@ -138,6 +138,11 @@ describe("collapse all", () => {
 
 		expect(queryByText("Buy milk")).toBeTruthy();
 		expect(getByRole("heading", { name: "Path" })).toBeTruthy();
+		expect(queryByText("Read notes")).toBeNull();
+		const path = getByRole("heading", { name: "Path" }).parentElement!;
+		expect(path.querySelector(".sec-chev")?.getAttribute("aria-expanded")).toBe(
+			"false"
+		);
 		expect(queryByText("Walk the dog")).toBeNull();
 		expect(getByRole("button", { name: "Collapse all" })).toBeTruthy();
 	});

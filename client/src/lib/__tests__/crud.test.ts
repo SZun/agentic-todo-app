@@ -20,6 +20,7 @@ import {
 	within,
 } from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
+import { resetCollapseState } from "../collapse.svelte";
 import TodoBoard from "../components/TodoBoard.svelte";
 import { Priority, type TodosQuery } from "../graphql/generated";
 import { createTodoStore, type TodoStore } from "../store.svelte";
@@ -197,7 +198,10 @@ async function renderBoard(backend: Backend) {
 	return { ...result, store };
 }
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	resetCollapseState();
+});
 
 describe("slice-1 core CRUD", () => {
 	it("test_adding_a_todo_in_todo_mode_sends_create_todo_with_selected_section_and_low_priority", async () => {
