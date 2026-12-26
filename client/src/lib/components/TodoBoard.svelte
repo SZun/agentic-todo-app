@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { registerBoardSections } from "../collapse.svelte";
 	import SectionStack from "./SectionStack.svelte";
 	import SectionCard from "./SectionCard.svelte";
 	import TopBar from "./TopBar.svelte";
@@ -115,6 +116,16 @@
 	function canNest(section: BoardSection) {
 		return (depthById.get(section.id) ?? 1) < MAX_SECTION_DEPTH;
 	}
+	$effect(() => {
+		registerBoardSections(
+			sections.map((section) => ({
+				id: section.id,
+				defaultCollapsed:
+					collapsedById.get(section.id) ??
+					(!canNest(section) && !!store.todosBySection[section.id]?.length),
+			}))
+		);
+	});
 
 	function destinationsFor(section: BoardSection, prefix = ""): BoardSection[] {
 		const title = prefix + section.title;

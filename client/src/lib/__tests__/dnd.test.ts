@@ -20,6 +20,7 @@ import {
 } from "@apollo/client";
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetCollapseState } from "../collapse.svelte";
 import TodoBoard from "../components/TodoBoard.svelte";
 import { Priority } from "../graphql/generated";
 import { createTodoStore, type TodoStore } from "../store.svelte";
@@ -126,7 +127,10 @@ function dispatchFinalize(el: Element, items: unknown[], trigger: string) {
 const drainMicrotasks = () =>
 	new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	resetCollapseState();
+});
 
 describe("TodoBoard drag & drop wiring", () => {
 	it("todo zone finalize sends ONE full-board-sync moveTodos payload (within-section reorder)", async () => {

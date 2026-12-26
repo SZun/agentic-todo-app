@@ -20,6 +20,18 @@ describe("Header", () => {
 		expect(screen.getByRole("button", { name: /theme/i })).toBeTruthy();
 	});
 
+	it("renders a Collapse all icon button immediately left of the theme toggle", () => {
+		render(Header);
+		const collapse = screen.getByRole("button", { name: "Collapse all" });
+		expect(collapse.textContent?.replace(/\s+/g, "")).toBe("");
+		expect(collapse.querySelector("svg")).toBeTruthy();
+		expect(collapse.getAttribute("title")).toBe("Collapse all");
+		const theme = screen.getByRole("button", { name: /theme/i });
+		expect(
+			collapse.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
 	it("clicking the toggle flips the dark class on documentElement", async () => {
 		render(Header);
 		expect(document.documentElement.classList.contains("dark")).toBe(false);

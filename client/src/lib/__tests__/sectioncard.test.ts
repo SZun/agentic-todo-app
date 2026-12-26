@@ -7,6 +7,7 @@ import {
 	type SectionsQuery,
 	type TodosQuery,
 } from "../graphql/generated";
+import { resetCollapseState } from "../collapse.svelte";
 import SectionCard from "../components/SectionCard.svelte";
 
 type Section = SectionsQuery["sections"][number];
@@ -35,7 +36,10 @@ const todos = [
 	makeTodo({ id: "todo-2", title: "Ship slice 1", completed: true }),
 ];
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	resetCollapseState();
+});
 
 describe("SectionCard", () => {
 	it("renders the mockup section header: tinted bar with chevron, title and right-side affordance (no count)", () => {

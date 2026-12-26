@@ -6,6 +6,7 @@
 		type TodosQuery,
 	} from "../graphql/generated";
 	import { untrack, type Snippet } from "svelte";
+	import { hasCollapsed, isCollapsed, setCollapsed } from "../collapse.svelte";
 	import AddButton from "./AddButton.svelte";
 	import TodoRow from "./TodoRow.svelte";
 
@@ -81,7 +82,15 @@
 		}
 	}
 	let addingChild = $state(false);
-	let collapsed = $state(untrack(() => initiallyCollapsed));
+	let collapsed = $derived(isCollapsed(section.id, initiallyCollapsed));
+	$effect(() => {
+		if (!hasCollapsed(section.id)) {
+			setCollapsed(
+				section.id,
+				untrack(() => initiallyCollapsed)
+			);
+		}
+	});
 	$effect(() => {
 		onCollapsedChange?.(collapsed);
 	});
@@ -128,7 +137,7 @@
 			class="sec-chev"
 			aria-label={collapsed ? "Expand section" : "Collapse section"}
 			aria-expanded={!collapsed}
-			onclick={() => (collapsed = !collapsed)}
+			onclick={() => setCollapsed(section.id, !collapsed)}
 		>
 			<span aria-hidden="true">{collapsed ? "▸" : "▾"}</span>
 		</button>
@@ -178,7 +187,7 @@
 				onclick={() => {
 					if (addingChild && !collapsed) subsectionTitle = "";
 					addingChild = collapsed || !addingChild;
-					collapsed = false;
+					setCollapsed(section.id, false);
 				}}
 			/>
 		{/if}

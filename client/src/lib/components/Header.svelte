@@ -5,9 +5,11 @@
 		isAuthEnabled,
 		isLoggedIn,
 	} from "../auth.svelte";
+	import { allCollapsed, toggleAll } from "../collapse.svelte";
 	import { getTheme, setTheme, type Theme } from "../theme";
 
 	let theme = $state<Theme>(getTheme());
+	const sectionsCollapsed = $derived(allCollapsed());
 
 	function toggleTheme() {
 		theme = theme === "dark" ? "light" : "dark";
@@ -59,10 +61,38 @@
 
 	<button
 		type="button"
+		aria-label={sectionsCollapsed ? "Expand all" : "Collapse all"}
+		title={sectionsCollapsed ? "Expand all" : "Collapse all"}
+		onclick={toggleAll}
+		class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input text-(--color-text) shadow-(--shadow-card) hover:bg-wash active:bg-wash-press transition-colors duration-[120ms] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
+		class:ml-auto={!(isAuthEnabled() && isLoggedIn())}
+	>
+		<svg
+			width="16"
+			height="16"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			{#if sectionsCollapsed}
+				<path d="M7 9l5-5 5 5" />
+				<path d="M7 15l5 5 5-5" />
+			{:else}
+				<path d="M7 4l5 5 5-5" />
+				<path d="M7 20l5-5 5 5" />
+			{/if}
+		</svg>
+	</button>
+
+	<button
+		type="button"
 		aria-label="Toggle theme"
 		onclick={toggleTheme}
 		class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-input text-(--color-text) shadow-(--shadow-card) hover:bg-wash active:bg-wash-press transition-colors duration-[120ms] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-text)"
-		class:ml-auto={!(isAuthEnabled() && isLoggedIn())}
 	>
 		{#if theme === "dark"}
 			<!-- Sun (shown in dark mode) -->
